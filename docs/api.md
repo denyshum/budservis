@@ -54,6 +54,7 @@
 | Виклик | Результат |
 |---|---|
 | `listBuildings()`, `buildingAssets(1)` | адреси та довідник за форматом HTTP нижче |
+| `residentLocation(tg)`, `saveResidentLocation(tg, {buildingId:1,entranceId:2})` | вибір будинку й під’їзду в PostgreSQL. Читання повертає вибір або null. `entranceId` може бути null |
 | `createDraft(tg, {})` | одна чернетка на мешканця в PostgreSQL, можна передати частину полів або всі |
 | `getDraft(tg)` | власна чернетка або null |
 | `updateDraft(tg, {buildingId:1,system:"lift",equipmentId:2,description:"Не їде ліфт"})` | повна оновлена чернетка, приклад нижче |
@@ -65,7 +66,7 @@
 {"id":100,"buildingId":1,"system":"lift","entranceId":2,"equipmentId":2,"description":"Не їде ліфт","updatedAt":"2026-12-14T15:29:00.000Z"}
 ```
 
-У чернетці всі поля цілі й опис можуть бути null. Оновлення змінює лише передані поля, null очищає поле. При зміні адреси чи системи передайте також null для несумісних ID. Під’їзд потребує будинку, обладнання — будинку й системи. Для подання потрібні будинок, система й опис. Без чернетки зміна, видалення чи подання дають NOT_FOUND. Повторне створення → DRAFT_EXISTS. Диспетчер бачить лише подані заявки.
+У чернетці всі поля цілі й опис можуть бути null. Оновлення змінює лише передані поля, null очищає поле. При зміні адреси чи системи передайте також null для несумісних ID. Під’їзд потребує будинку, обладнання — будинку й системи. Для подання потрібні будинок, система й опис. Бот передає необов’язковий останній аргумент `draftId` у читання, зміну, видалення й подання, щоб старі кнопки не могли змінити нову чернетку. Без відповідної чернетки зміна, видалення чи подання дають NOT_FOUND. Повторне створення → DRAFT_EXISTS. Диспетчер бачить лише подані заявки. Бот і публічний HTTP викликають `listPublicWorks(buildingId)` із `shared/public-works.ts`.
 
 Для майстра використовуйте `findTechnician(tg)` та `staffWorks(user)` із `shared/staff.ts`. За відсутності профілю спочатку потрібен /link. `workDetails(user, id)` та `actOnWork(user, id, action)` із `shared/workflow.ts` спільні з HTTP. Наприклад, `await actOnWork(user, 102, {type:"request_revisit", reason:"Потрібна деталь"})`. Не приймайте профіль від клієнта.
 
@@ -79,10 +80,10 @@
 | GET /requests/100 | диспетчер → 200, одна заявка |
 | GET /requests/101/similar-works | диспетчер → 200 `{"items":[{"id":102,"score":3,"title":"Ремонт ліфта","status":"scheduled","scheduledAt":"2026-12-15T08:00:00.000Z"}]}` |
 
-Формат заявки однаковий для списків, деталей і бота. Статус `submitted` («Подано») до прив’язування, далі поточний статус роботи. Telegram ID не повертається.
+Формат заявки однаковий для списків, деталей і бота. Статус `submitted` («Подано») до прив’язування, далі поточний статус роботи. `scheduledAt` містить час призначеного виїзду або null, поки роботу не призначено чи диспетчер уточнює час повторного виїзду. Telegram ID не повертається.
 
 ```json
-{"items":[{"id":100,"buildingId":1,"entranceId":2,"equipmentId":2,"system":"lift","description":"Не їде ліфт","createdAt":"2026-12-14T15:30:00.000Z","workId":null,"status":"submitted"}]}
+{"items":[{"id":100,"buildingId":1,"entranceId":2,"equipmentId":2,"system":"lift","description":"Не їде ліфт","createdAt":"2026-12-14T15:30:00.000Z","workId":null,"status":"submitted","scheduledAt":null}]}
 ```
 
 ### Роботи · HTTP

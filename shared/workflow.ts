@@ -11,7 +11,7 @@ import { dispatcher, found, id, note, parse, resolveEntrance, target, type Tx } 
 export { WorkflowError } from "./errors";
 export {
   listBuildings, buildingAssets, createDraft, getDraft, updateDraft, deleteDraft, submitDraft,
-  residentRequests, residentRequest, staffRequests, staffRequest,
+  residentLocation, saveResidentLocation, residentRequests, residentRequest, staffRequests, staffRequest,
 } from "./requests";
 
 type Work = typeof works.$inferSelect;

@@ -49,6 +49,14 @@ export const entrances = pgTable("entrances", {
   number: integer().notNull(),
 }, t => [unique().on(t.buildingId, t.number), unique().on(t.buildingId, t.id)]);
 
+export const residentLocations = pgTable("resident_locations", {
+  residentTelegramId: text("resident_telegram_id").primaryKey(),
+  buildingId: integer("building_id").notNull().references(() => buildings.id),
+  entranceId: integer("entrance_id"),
+}, t => [
+  foreignKey({ columns: [t.buildingId, t.entranceId], foreignColumns: [entrances.buildingId, entrances.id] }),
+]);
+
 const location = () => ({
   buildingId: integer("building_id").notNull().references(() => buildings.id),
   entranceId: integer("entrance_id"),

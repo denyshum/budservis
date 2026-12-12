@@ -4,6 +4,7 @@ import { displayTime, jobCode, stages } from "./tickets";
 import { Icon } from "./Icon";
 import { keys, systems } from "./services";
 import type { System } from "./publicApi";
+import { telegramBotUrl } from "./telegram";
 
 export function Login({ session }: { session: Session }) {
   const [error, report] = useState("");
@@ -213,10 +214,18 @@ export function Telegram() {
   const { user, write, pending } = useDesk();
   const [token, set] = useState<{ code: string; expiresAt: string }>();
   const [error, report] = useState("");
+  const openBot = telegramBotUrl && (
+    <a className="outline telegram-open" href={telegramBotUrl} target="_blank" rel="noopener noreferrer">
+      Відкрити бота
+    </a>
+  );
   return (
     <section className="body">
       {user.linked ? (
-        <h3>Telegram підключено</h3>
+        <>
+          <h3>Telegram підключено</h3>
+          {openBot && <div className="actions">{openBot}</div>}
+        </>
       ) : (
         <>
           <p>
@@ -244,6 +253,7 @@ export function Telegram() {
             >
               {token ? "Замінити код" : "Отримати код"}
             </button>
+            {openBot}
           </div>
         </>
       )}

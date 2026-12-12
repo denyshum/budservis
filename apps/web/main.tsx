@@ -7,6 +7,7 @@ import { Summary, Details } from "./Notices";
 import { useClock, useWorks, type Building } from "./publicApi";
 import { keys, systems } from "./services";
 import { prioritize } from "./works";
+import { telegramBotUrl } from "./telegram";
 import "./style.css";
 import "./house.css";
 
@@ -48,10 +49,11 @@ function TelegramLink({ onClick }: { onClick?: () => void }) {
     <a
       className="telegram"
       onClick={onClick}
-      href="https://t.me/telegram"
+      href={telegramBotUrl}
+      aria-disabled={telegramBotUrl ? undefined : true}
       target="_blank"
       rel="noopener noreferrer"
-      title="Тимчасово відкриває офіційний канал Telegram"
+      title={telegramBotUrl ? "Відкрити бота «Будсервісу» в Telegram" : "Посилання на бота ще не налаштовано"}
     >
       <Icon name="telegram" />
       Подати заявку

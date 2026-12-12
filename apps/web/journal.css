@@ -518,6 +518,11 @@ form {
   background: white;
   border-color: #bbc9c3;
 }
+.telegram-open {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
 .success,
 form {
   background: var(--soft);

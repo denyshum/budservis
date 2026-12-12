@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { createBot } from "./bot";
 
-const token = process.env.BOT_TOKEN;
+const token = process.env.BOT_TOKEN?.trim();
 if (token) {
   const bot = createBot(token);
   process.once("SIGINT", () => void bot.stop());

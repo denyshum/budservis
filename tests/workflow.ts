@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { app } from "../apps/api";
 import { pool } from "../db/client";
 import { findTechnician, linkTelegram } from "../shared/staff";
+import { testTelegramWorkflows } from "./telegram-workflow";
 import {
   actOnWork, createDraft, deleteDraft, getDraft, residentRequest, residentRequests,
   submitDraft, updateDraft, workDetails, WorkflowError,
@@ -208,6 +209,7 @@ try {
   assert.ok(all.items.length>0 && all.people.length===3);
   assert.doesNotMatch(JSON.stringify(all),/passwordHash|residentTelegramId|telegramId|tokenHash/);
   console.log("OK · кабінет, профілі майстрів, обмеження видимості й призначень.");
+  await testTelegramWorkflows(dispatch, master);
 } finally {
   server.close();
   await pool.end();

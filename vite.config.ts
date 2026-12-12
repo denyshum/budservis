@@ -11,6 +11,7 @@ const redirectCabinet: Connect.NextHandleFunction = (req, res, next) => {
 
 export default defineConfig({
   root: "apps/web",
+  envDir: resolve("."),
   plugins: [
     react(),
     {

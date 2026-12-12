@@ -1,15 +1,16 @@
 import express, { type ErrorRequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
-import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../../db/client";
-import { entrances, users, works } from "../../db/schema";
+import { users } from "../../db/schema";
 import { parse, pathId } from "../../shared/validation";
 import {
   actOnWork, buildingAssets, createWork, linkRequests, listBuildings, patchWork, similarWorks,
   staffRequest, staffRequests, technicians, workDetails, WorkflowError,
 } from "../../shared/workflow";
 import { issueLinkCode, staffWorks } from "../../shared/staff";
+import { listPublicWorks } from "../../shared/public-works";
 import type { Profile } from "../../shared/domain";
 import { authenticate, fail, login, logout } from "./auth";
 
@@ -44,13 +45,7 @@ app.get("/api/public/buildings", async (_req, res) => {
 app.get("/api/public/works", async (req, res) => {
   const id = pathId.safeParse(req.query.buildingId);
   if (!id.success) return fail(res, 400, "INVALID_INPUT", "Виберіть будинок.");
-  const rows = await db.select({
-    id: works.id, title: works.publicTitle, system: works.system, entrance: entrances.number,
-    status: works.status, scheduledAt: works.scheduledAt, from: works.outageFrom, to: works.outageTo,
-  }).from(works).leftJoin(entrances, eq(works.entranceId, entrances.id))
-    .where(and(eq(works.buildingId, id.data), isNotNull(works.publicTitle)))
-    .orderBy(asc(works.scheduledAt), asc(works.id));
-  res.json({ items: rows.map(({ from, to, ...work }) => ({ ...work, outage: from && to ? { from, to } : null })) });
+  res.json({ items: await listPublicWorks(id.data) });
 });
 
 app.post("/api/auth/login", rateLimit({
