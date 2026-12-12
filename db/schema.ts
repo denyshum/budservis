@@ -145,3 +145,24 @@ export const events = pgTable("work_events", {
   check("event_note", sql`${t.type} not in ('submit','revisit') or coalesce(trim(${t.note}), '') <> ''`),
   index("work_timeline").on(t.workId, t.createdAt),
 ]);
+
+export type TelegramInput =
+  | { kind: "draft" | "submit" | "request_revisit"; id: number }
+  | { kind: "address"; callback: string; back: string };
+
+export const telegramChats = pgTable("telegram_chats", {
+  chatId: text("chat_id").primaryKey(),
+  personal: boolean().notNull().default(true),
+  house: boolean().notNull().default(false),
+  input: jsonb().$type<TelegramInput & { expires: number }>(),
+});
+
+export const telegramQueue = pgTable("telegram_queue", {
+  id: id(),
+  chatId: text("chat_id").notNull().references(() => telegramChats.chatId),
+  eventId: integer("event_id").notNull().references(() => events.id),
+  workId: integer("work_id").notNull().references(() => works.id),
+  topic: text().$type<"requests" | "job" | "house">().notNull(),
+  attempts: integer().notNull().default(0),
+  due: time("due").notNull().defaultNow(),
+}, t => [unique().on(t.chatId, t.workId, t.topic), index("telegram_due").on(t.due)]);

@@ -1,85 +1,201 @@
 import { InlineKeyboard } from "grammy";
-import { statusLabels, systemLabels } from "../../shared/domain";
+import { eq } from "drizzle-orm";
+import { db } from "../../db/client";
+import { telegramChats } from "../../db/schema";
+import { systemLabels } from "../../shared/domain";
 import { listPublicWorks } from "../../shared/public-works";
-import { residentLocation, residentRequest, residentRequests, saveResidentLocation } from "../../shared/workflow";
+import {
+  residentLocation,
+  residentRequest,
+  residentRequests,
+  saveResidentLocation,
+  getDraft,
+} from "../../shared/workflow";
 import { draftHandlers } from "./draft";
 import {
-  chooseBuilding, chooseEntrance, entranceLabel, inlineMarkup, kyivTime, menu, pageOf, requestNumber,
-  targetLabels, telegramId,
-  type PrivateChat, type PrivateContext,
+  card,
+  chatState,
+  chooseBuilding,
+  chooseEntrance,
+  entranceLabel,
+  escapeHtml,
+  menu,
+  outageLine,
+  pageOf,
+  requestNumber,
+  targetLabels,
+  telegramId,
+  visit,
+  type PrivateChat,
+  type PrivateContext,
 } from "./ui";
 
 async function showHome(ctx: PrivateContext) {
   const location = await residentLocation(telegramId(ctx));
   if (!location) return chooseBuilding(ctx, "home:building");
   const { address, entrance } = await targetLabels(location);
-  await ctx.reply([address, entrance ?? "Під’їзд не уточнено"].join("\n"), {
-    reply_markup: new InlineKeyboard().text("Змінити будинок або під’їзд", "home:building:page:0"),
-  });
+  return card(
+    ctx,
+    "<b>Мій будинок</b>\n" + address + "\n" + (entrance ?? "Увесь будинок"),
+    new InlineKeyboard()
+      .text(menu.report, "report")
+      .row()
+      .text(menu.notices, "notices:0")
+      .row()
+      .text("Змінити адресу", "home:building:page:0")
+      .text(menu.settings, "settings"),
+  );
 }
 
-type Request = Awaited<ReturnType<typeof residentRequest>>;
-function requestStatus(request: Request) {
-  const { status, scheduledAt } = request;
-  const label = status === "submitted" ? "Подано" : statusLabels[status];
-  if (status === "revisit_requested") return `${label}\nНовий час виїзду уточнюється.`;
-  return scheduledAt ? `${label}\nВиїзд · ${kyivTime(scheduledAt)}` : label;
-}
-
-async function showRequests(ctx: PrivateContext, page?: string) {
-  const requests = pageOf(await residentRequests(telegramId(ctx)), page, "requests");
-  if (!requests.items.length) return ctx.reply("У вас ще немає поданих заявок.");
+export async function showRequests(ctx: PrivateContext, page?: string) {
+  const tg = telegramId(ctx);
+  const [all, draft] = await Promise.all([residentRequests(tg), getDraft(tg)]);
+  const list = pageOf(all, page, "requests");
   const keyboard = new InlineKeyboard();
-  for (const request of requests.items) keyboard.text(requestNumber(request.id), `request:${request.id}`);
-  const text = requests.items.map(request => `${requestNumber(request.id)} · ${requestStatus(request)}`).join("\n\n");
-  return ctx.reply(text, inlineMarkup(keyboard, requests.navigation));
+  const lines = ["<b>Мої заявки</b>"];
+  if (draft) keyboard.text("Продовжити чернетку", "draft:" + draft.id + ":next").row();
+  if (!list.items.length) lines.push("У вас ще немає поданих заявок.");
+  for (const item of list.items) {
+    const code = requestNumber(item.id);
+    const text = item.description.replace(/\s+/g, " ");
+    lines.push(
+      "<b>" +
+        code +
+        " · " +
+        systemLabels[item.system] +
+        "</b>\n" +
+        escapeHtml(text.slice(0, 86)) +
+        (text.length > 86 ? "…" : "") +
+        "\n" +
+        visit(item),
+    );
+    keyboard
+      .text(code + " · " + systemLabels[item.system], "request:" + item.id + ":" + list.page)
+      .row();
+  }
+  if (!draft) keyboard.text("Нова заявка", "report");
+  return card(
+    ctx,
+    lines.join("\n\n"),
+    keyboard,
+    list.navigation,
+    new InlineKeyboard().text("Оновити", "requests:" + list.page).text("До меню", "menu"),
+  );
 }
 
 async function showNotices(ctx: PrivateContext, page?: string) {
   const location = await residentLocation(telegramId(ctx));
-  if (!location) return chooseBuilding(ctx, "home:building");
+  if (!location) return chooseBuilding(ctx, "notices:building");
   const { address } = await targetLabels(location);
-  const notices = pageOf(await listPublicWorks(location.buildingId), page, "notices");
-  if (!notices.items.length) return ctx.reply(`${address}\nОприлюднених робіт і перебоїв немає.`);
-  const text = notices.items.map(work => [
-    work.title,
-    `${systemLabels[work.system]} · ${work.entrance === null ? "Увесь будинок" : entranceLabel(work.entrance)}`,
-    statusLabels[work.status],
-    work.status === "revisit_requested" ? "Новий час виїзду уточнюється." : `Виїзд · ${kyivTime(work.scheduledAt)}`,
-    work.status !== "completed" && work.outage &&
-      `Перебій · ${kyivTime(work.outage.from)} — ${kyivTime(work.outage.to)}`,
-  ].filter(Boolean).join("\n")).join("\n\n");
-  return ctx.reply(`${address}\n\n${text}`, inlineMarkup(notices.navigation));
+  const works = await listPublicWorks(location.buildingId);
+  const notices = pageOf(works, page, "notices");
+  const lines = ["<b>Роботи в будинку</b>\n" + address];
+  if (!works.length) lines.push("Зараз немає оголошень про роботи чи відключення.");
+  for (const w of notices.items)
+    lines.push(
+      [
+        "<b>" + escapeHtml(w.title!) + "</b>",
+        systemLabels[w.system] +
+          " · " +
+          (w.entrance === null ? "Увесь будинок" : entranceLabel(w.entrance)),
+        visit(w),
+        outageLine(w.status, w.outage?.from, w.outage?.to),
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+  return card(
+    ctx,
+    lines.join("\n\n"),
+    notices.navigation,
+    new InlineKeyboard()
+      .text("Оновити", "notices:" + notices.page)
+      .text(menu.settings, "settings")
+      .row()
+      .text(menu.home, "home"),
+  );
+}
+
+async function settings(ctx: PrivateContext) {
+  const state = await chatState(ctx);
+  const location = await residentLocation(telegramId(ctx));
+  const keyboard = new InlineKeyboard();
+  const toggle = (on: boolean, label: string, key: string) =>
+    keyboard.text((on ? "✓ " : "○ ") + label, "settings:" + key + ":" + (on ? "0" : "1")).row();
+  toggle(state.personal, "Заявки й призначення", "personal");
+  if (location) toggle(state.house, "Оголошення будинку", "house");
+  else keyboard.text("Обрати будинок", "home").row();
+  return card(
+    ctx,
+    "<b>Сповіщення</b>\n\nНатисніть на категорію, щоб увімкнути або вимкнути повідомлення. Позначка ✓ означає, що вони ввімкнені.",
+    keyboard.text("До меню", "menu"),
+  );
 }
 
 export function residentHandlers(chat: PrivateChat) {
+  chat.command("settings", settings);
+  chat.command("requests", (ctx) => showRequests(ctx));
+  chat.hears(menu.settings, settings);
+  chat.callbackQuery("settings", settings);
+  chat.callbackQuery(/^settings:(personal|house):([01])$/, async (ctx) => {
+    await db
+      .update(telegramChats)
+      .set({ [ctx.match[1]!]: ctx.match[2] === "1" })
+      .where(eq(telegramChats.chatId, telegramId(ctx)));
+    return settings(ctx);
+  });
   chat.hears(menu.home, showHome);
-  chat.callbackQuery(/^home:building:page:(\d+)$/, ctx => chooseBuilding(ctx, "home:building", ctx.match[1]));
-  chat.callbackQuery(/^home:building:(\d+)$/, ctx => {
-    const buildingId = Number(ctx.match[1]);
-    return chooseEntrance(ctx, buildingId, `home:entrance:${buildingId}`);
-  });
-  chat.callbackQuery(/^home:entrance:(\d+):page:(\d+)$/, ctx => {
-    const buildingId = Number(ctx.match[1]);
-    return chooseEntrance(ctx, buildingId, `home:entrance:${buildingId}`, ctx.match[2]);
-  });
-  chat.callbackQuery(/^home:entrance:(\d+):(\d+)$/, async ctx => {
+  chat.callbackQuery("home", showHome);
+  chat.callbackQuery(/^(home|notices):building:page:(\d+)$/, (ctx) =>
+    chooseBuilding(ctx, ctx.match[1] + ":building", ctx.match[2]),
+  );
+  chat.callbackQuery(/^(home|notices):building:(\d+)$/, (ctx) =>
+    chooseEntrance(
+      ctx,
+      Number(ctx.match[2]),
+      ctx.match[1] + ":entrance:" + ctx.match[2],
+      undefined,
+      ctx.match[1] + ":building:page:0",
+    ),
+  );
+  chat.callbackQuery(/^(home|notices):entrance:(\d+):page:(\d+)$/, (ctx) =>
+    chooseEntrance(
+      ctx,
+      Number(ctx.match[2]),
+      ctx.match[1] + ":entrance:" + ctx.match[2],
+      ctx.match[3],
+      ctx.match[1] + ":building:page:0",
+    ),
+  );
+  chat.callbackQuery(/^(home|notices):entrance:(\d+):(\d+)$/, async (ctx) => {
     await saveResidentLocation(telegramId(ctx), {
-      buildingId: Number(ctx.match[1]), entranceId: Number(ctx.match[2]) || null,
+      buildingId: Number(ctx.match[2]),
+      entranceId: Number(ctx.match[3]) || null,
     });
-    await showHome(ctx);
+    return ctx.match[1] === "notices" ? showNotices(ctx) : showHome(ctx);
   });
-  chat.hears(menu.requests, ctx => showRequests(ctx));
-  chat.callbackQuery(/^requests:(\d+)$/, ctx => showRequests(ctx, ctx.match[1]));
-  chat.callbackQuery(/^request:(\d+)$/, async ctx => {
-    const request = await residentRequest(telegramId(ctx), Number(ctx.match[1]));
-    const { address, entrance, system, equipment } = await targetLabels(request);
-    await ctx.reply([
-      `Заявка ${requestNumber(request.id)}`, requestStatus(request),
-      [address, entrance].filter(Boolean).join(" · "), system, equipment, request.description,
-    ].filter(Boolean).join("\n"), { reply_markup: new InlineKeyboard().text("До моїх заявок", "requests:0") });
+  chat.hears(menu.requests, (ctx) => showRequests(ctx));
+  chat.callbackQuery(/^requests:(\d+)$/, (ctx) => showRequests(ctx, ctx.match[1]));
+  chat.callbackQuery(/^request:(\d+)(?::(\d+))?$/, async (ctx) => {
+    const r = await residentRequest(telegramId(ctx), Number(ctx.match[1]));
+    const l = await targetLabels(r);
+    return card(
+      ctx,
+      [
+        "<b>Заявка " + requestNumber(r.id) + " · " + l.system + "</b>",
+        visit(r),
+        "\n" + [l.address, l.entrance].filter(Boolean).join(" · "),
+        l.equipment,
+        "\n" + escapeHtml(r.description),
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      new InlineKeyboard()
+        .text("‹ Мої заявки", "requests:" + (ctx.match[2] ?? 0))
+        .text("Оновити", ctx.callbackQuery.data),
+    );
   });
-  chat.hears(menu.notices, ctx => showNotices(ctx));
-  chat.callbackQuery(/^notices:(\d+)$/, ctx => showNotices(ctx, ctx.match[1]));
+  chat.hears(menu.notices, (ctx) => showNotices(ctx));
+  chat.callbackQuery(/^notices:(\d+)$/, (ctx) => showNotices(ctx, ctx.match[1]));
   draftHandlers(chat);
 }

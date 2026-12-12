@@ -1,95 +1,190 @@
 import { InlineKeyboard } from "grammy";
-import { statusLabels } from "../../shared/domain";
 import { findTechnician, linkTelegram, staffWorks } from "../../shared/staff";
-import { note } from "../../shared/validation";
 import { actOnWork, workDetails, WorkflowError } from "../../shared/workflow";
 import {
-  askForNote, inlineMarkup, kyivTime, mainKeyboard, menu, pageOf, targetLabels, telegramId,
-  type PrivateChat, type PrivateContext,
+  card,
+  escapeHtml,
+  mainKeyboard,
+  menu,
+  pageOf,
+  setInput,
+  targetLabels,
+  telegramId,
+  visit,
+  type PrivateChat,
+  type PrivateContext,
 } from "./ui";
 
-const linkHelp = "Отримайте код у кабінеті майстра й надішліть /link код.";
-const notePrompt = /^(Опишіть результат|Укажіть причину повторного виїзду) для роботи №(\d+)\.$/;
-
+const linkHelp =
+  "Отримайте код у кабінеті майстра через меню профілю → «Підключити Telegram». Надішліть його сюди у форматі /link код.";
 async function technician(ctx: PrivateContext) {
   const user = await findTechnician(telegramId(ctx));
   if (!user) throw new WorkflowError("FORBIDDEN", linkHelp);
   return user;
 }
 
-async function showWorks(ctx: PrivateContext, page?: string) {
-  const works = pageOf(await staffWorks(await technician(ctx)), page, "works");
-  if (!works.items.length) return ctx.reply("Призначених робіт немає.");
+export async function showWorks(ctx: PrivateContext, page?: string, archive = false) {
+  const all = await staffWorks(await technician(ctx));
+  const filtered = all.filter((w) => (w.status === "completed") === archive);
+  if (archive) filtered.reverse();
+  const list = pageOf(filtered, page, archive ? "archive" : "works");
+  const lines = [archive ? "<b>Завершені роботи</b>" : "<b>Мої роботи · " + filtered.length + "</b>"];
   const keyboard = new InlineKeyboard();
-  for (const work of works.items) keyboard.text(`№${work.id}`, `work:${work.id}`);
-  const text = works.items.map(work => [
-    `№${work.id} · ${work.title}`, work.address, statusLabels[work.status],
-    work.status === "revisit_requested" ? "Новий час виїзду уточнюється." : kyivTime(work.scheduledAt),
-  ].join("\n")).join("\n\n");
-  return ctx.reply(text, inlineMarkup(keyboard, works.navigation));
+  if (!filtered.length) lines.push(archive ? "Архів порожній." : "Призначених робіт немає.");
+  for (const w of list.items) {
+    lines.push(
+      "<b>Р-" + w.id + " · " + escapeHtml(w.title) + "</b>\n" + escapeHtml(w.address) + "\n" + visit(w),
+    );
+    keyboard
+      .text(
+        "Р-" + w.id + " · " + w.title.slice(0, 36),
+        "work:" + w.id + ":" + (archive ? "archive" : "works") + ":" + list.page,
+      )
+      .row();
+  }
+  const footer = new InlineKeyboard();
+  if (archive) footer.text("‹ Мої роботи", "works:0");
+  else if (all.length > filtered.length) footer.text("Завершені", "archive:0");
+  footer
+    .text("Оновити", (archive ? "archive:" : "works:") + list.page)
+    .row()
+    .text("До меню", "menu");
+  return card(ctx, lines.join("\n\n"), keyboard, list.navigation, footer);
+}
+async function showWork(
+  ctx: PrivateContext,
+  w: Awaited<ReturnType<typeof workDetails>>,
+  back = "works:0",
+) {
+  const l = await targetLabels(w);
+  const key = "work:" + w.id;
+  const keyboard = new InlineKeyboard();
+  if (w.status === "scheduled") keyboard.text("Почати роботу", key + ":start").row();
+  if (w.status === "in_progress")
+    keyboard
+      .text("Передати на перевірку", key + ":submit")
+      .row()
+      .text("Потрібен повторний виїзд", key + ":request_revisit")
+      .row();
+  if (w.requests.length)
+    keyboard.text("Заявки мешканців · " + w.requests.length, key + ":requests:0").row();
+  keyboard.text("‹ До списку", back).text("Оновити", key + ":" + back);
+  const complaints = w.requests
+    .slice(0, 2)
+    .map(
+      (r) =>
+        "З-" +
+        r.id +
+        " · " +
+        escapeHtml(r.description.slice(0, 160)) +
+        (r.description.length > 160 ? "…" : ""),
+    );
+  const reason = w.events.filter((e) => e.type === "revisit").at(-1)?.note;
+  return card(
+    ctx,
+    [
+      "<b>Р-" + w.id + " · " + escapeHtml(w.title) + "</b>",
+      visit(w),
+      "\n" + [l.address, l.entrance].filter(Boolean).join(" · "),
+      l.equipment ?? l.system,
+      w.status === "scheduled" && reason && "\nПовторний виїзд · " + escapeHtml(reason),
+      w.result && "\n<b>Результат</b>\n" + escapeHtml(w.result),
+      w.revisitReason && "\n<b>Причина</b>\n" + escapeHtml(w.revisitReason),
+      complaints.length && "\n<b>Заявки · " + w.requests.length + "</b>\n" + complaints.join("\n"),
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    keyboard,
+  );
 }
 
-async function showWork(ctx: PrivateContext, work: Awaited<ReturnType<typeof workDetails>>) {
-  const { entrance, system, equipment } = await targetLabels(work);
-  const keyboard = new InlineKeyboard();
-  const callback = `work:${work.id}`;
-  if (work.status === "scheduled") keyboard.text("Почати роботу", `${callback}:start`).row();
-  if (work.status === "in_progress") {
-    keyboard.text("Передати на перевірку", `${callback}:submit`).row()
-      .text("Потрібен повторний виїзд", `${callback}:request_revisit`).row();
-  }
-  keyboard.text("До моїх робіт", "works:0");
-  return ctx.reply([
-    `Робота №${work.id} · ${work.title}`,
-    [work.address, entrance].filter(Boolean).join(" · "), system, equipment, statusLabels[work.status],
-    work.status === "revisit_requested" ? "Новий час виїзду уточнюється." : `Виїзд · ${kyivTime(work.scheduledAt)}`,
-    work.result && `Результат · ${work.result}`, work.revisitReason && `Причина · ${work.revisitReason}`,
-  ].filter(Boolean).join("\n"), { reply_markup: keyboard });
+export async function workNote(
+  ctx: PrivateContext,
+  id: number,
+  kind: "submit" | "request_revisit",
+  text: string,
+) {
+  const user = await technician(ctx);
+  const action = kind === "submit" ? { type: kind, result: text } : { type: kind, reason: text };
+  await actOnWork(user, id, action);
+  return showWork(ctx, await workDetails(user, id));
 }
 
 export function technicianHandlers(chat: PrivateChat) {
-  chat.command("link", async ctx => {
+  chat.command("link", async (ctx) => {
+    if (!ctx.match.trim()) return ctx.reply(linkHelp);
     let linked = false;
     try {
       linked = await linkTelegram(ctx.match.trim(), telegramId(ctx));
-    } catch (error) {
-      if ((error as { cause?: { code?: string } }).cause?.code !== "23505") throw error;
+    } catch (e) {
+      if ((e as { cause?: { code?: string } }).cause?.code !== "23505") throw e;
     }
-    if (!linked) return ctx.reply("Код недійсний або профіль уже прив’язано.");
-    return ctx.reply("Профіль прив’язано. Перегляньте «Мої роботи» або /works.", { reply_markup: mainKeyboard(true) });
+    if (!linked)
+      return ctx.reply(
+        "Код недійсний або профіль уже прив’язано. Отримайте новий код у кабінеті майстра.",
+      );
+    return ctx.reply("Профіль прив’язано. Відкрийте «Мої роботи», щоб переглянути призначення.", {
+      reply_markup: mainKeyboard(true),
+    });
   });
-  chat.command("works", ctx => showWorks(ctx));
-  chat.hears(menu.assigned, ctx => showWorks(ctx));
-  chat.callbackQuery(/^works:(\d+)$/, ctx => showWorks(ctx, ctx.match[1]));
-  chat.callbackQuery(/^work:(\d+)(?::(start|submit|request_revisit))?$/, async ctx => {
-    const user = await technician(ctx);
-    const workId = Number(ctx.match[1]);
-    const action = ctx.match[2];
-    if (action === "start") await actOnWork(user, workId, { type: action });
-    const work = await workDetails(user, workId);
-    if (!action || action === "start") return showWork(ctx, work);
-    if (work.status !== "in_progress") throw new WorkflowError("INVALID_TRANSITION");
-    const prompt = action === "submit" ? "Опишіть результат" : "Укажіть причину повторного виїзду";
-    return askForNote(ctx, `${prompt} для роботи №${workId}.`);
+  chat.command("works", (ctx) => showWorks(ctx));
+  chat.hears(menu.assigned, (ctx) => showWorks(ctx));
+  chat.callbackQuery(/^(works|archive):(\d+)$/, (ctx) =>
+    showWorks(ctx, ctx.match[2], ctx.match[1] === "archive"),
+  );
+  chat.callbackQuery(/^work:(\d+):requests:(\d+)$/, async (ctx) => {
+    const work = await workDetails(await technician(ctx), Number(ctx.match[1]));
+    const position = Math.min(Number(ctx.match[2]), work.requests.length - 1);
+    const request = work.requests[position];
+    if (!request) return showWork(ctx, work);
+    const key = "work:" + work.id;
+    const keyboard = new InlineKeyboard();
+    if (position > 0) keyboard.text("‹ Попередня", key + ":requests:" + (position - 1));
+    if (position < work.requests.length - 1)
+      keyboard.text("Наступна ›", key + ":requests:" + (position + 1));
+    const labels = await targetLabels(request);
+    return card(
+      ctx,
+      [
+        "<b>Заявка З-" + request.id + " · " + (position + 1) + " з " + work.requests.length + "</b>",
+        [labels.address, labels.entrance].filter(Boolean).join(" · "),
+        labels.equipment ?? labels.system,
+        "\n" + escapeHtml(request.description),
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      keyboard,
+      new InlineKeyboard().text("До роботи Р-" + work.id, key),
+    );
   });
-}
-
-export function workReplyHandler(chat: PrivateChat) {
-  chat.on("message:text", async (ctx, next) => {
-    const prompt = ctx.message.reply_to_message;
-    const match = prompt?.from?.id === ctx.me.id && prompt.text?.match(notePrompt);
-    if (!match) return next();
-    const user = await technician(ctx);
-    const workId = Number(match[2]);
-    const content = note.safeParse(ctx.message.text);
-    if (!content.success) {
-      await workDetails(user, workId);
-      return askForNote(ctx, prompt.text!);
-    }
-    const action = match[1] === "Опишіть результат"
-      ? { type: "submit", result: content.data }
-      : { type: "request_revisit", reason: content.data };
-    await actOnWork(user, workId, action);
-    await showWork(ctx, await workDetails(user, workId));
-  });
+  chat.callbackQuery(
+    /^work:(\d+)(?::(start|submit|request_revisit|works:\d+|archive:\d+))?$/,
+    async (ctx) => {
+      const user = await technician(ctx);
+      const id = Number(ctx.match[1]);
+      const action = ctx.match[2];
+      if (action === "start") await actOnWork(user, id, { type: "start" });
+      const work = await workDetails(user, id);
+      if (action !== "submit" && action !== "request_revisit")
+        return showWork(ctx, work, action === "start" ? undefined : action);
+      if (work.status !== "in_progress") throw new WorkflowError("INVALID_TRANSITION");
+      await setInput(ctx, { kind: action, id });
+      const prompt =
+        action === "submit"
+          ? "Що виконано? Надішліть результат одним повідомленням для перевірки диспетчером."
+          : "Чому потрібен ще один виїзд? Напишіть причину. Диспетчер призначить новий час.";
+      return card(
+        ctx,
+        "<b>Р-" +
+          id +
+          " · " +
+          escapeHtml(work.title) +
+          "</b>\n" +
+          escapeHtml(work.address) +
+          "\n\n" +
+          prompt,
+        new InlineKeyboard().text("Скасувати", "work:" + id),
+      );
+    },
+  );
 }

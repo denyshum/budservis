@@ -36,6 +36,13 @@
       "when": 1797116388867,
       "tag": "0004_resident_locations",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797118444735,
+      "tag": "0005_telegram_updates",
+      "breakpoints": true
     }
   ]
 }

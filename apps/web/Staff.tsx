@@ -214,8 +214,14 @@ export function Telegram() {
   const { user, write, pending } = useDesk();
   const [token, set] = useState<{ code: string; expiresAt: string }>();
   const [error, report] = useState("");
+  const [copied, setCopied] = useState(false);
   const openBot = telegramBotUrl && (
-    <a className="outline telegram-open" href={telegramBotUrl} target="_blank" rel="noopener noreferrer">
+    <a
+      className="outline telegram-open"
+      href={user.linked ? telegramBotUrl + "?start=works" : telegramBotUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
       Відкрити бота
     </a>
   );
@@ -236,6 +242,21 @@ export function Telegram() {
             <>
               <code>/link {token.code}</code>
               <small>Дійсний до {displayTime(token.expiresAt)}</small>
+              <button
+                type="button"
+                className="copyCommand"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText("/link " + token.code);
+                    setCopied(true);
+                    report("");
+                  } catch {
+                    report("Виділіть команду вище й скопіюйте її вручну.");
+                  }
+                }}
+              >
+                {copied ? "Команду скопійовано" : "Скопіювати команду"}
+              </button>
             </>
           )}
           {error && <p role="alert">{error}</p>}
@@ -245,6 +266,7 @@ export function Telegram() {
               disabled={pending}
               onClick={async () => {
                 try {
+                  setCopied(false);
                   set(await write("auth/telegram-code", {}));
                 } catch (e) {
                   report(problem(e));

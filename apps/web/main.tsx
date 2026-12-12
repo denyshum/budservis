@@ -49,7 +49,7 @@ function TelegramLink({ onClick }: { onClick?: () => void }) {
     <a
       className="telegram"
       onClick={onClick}
-      href={telegramBotUrl}
+      href={telegramBotUrl && telegramBotUrl + "?start=report"}
       aria-disabled={telegramBotUrl ? undefined : true}
       target="_blank"
       rel="noopener noreferrer"

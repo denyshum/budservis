@@ -5,6 +5,7 @@ import { buildings, events, requests, users, works } from "../db/schema";
 import type { Profile, System } from "./domain";
 import { WorkflowError } from "./errors";
 import { readRequests, staffRequest } from "./requests";
+import { queueUpdates } from "./notifications";
 import { nextStatus, similarity } from "./rules";
 import { dispatcher, found, id, note, parse, resolveEntrance, target, type Tx } from "./validation";
 
@@ -75,11 +76,12 @@ async function lockedWork(tx: Tx, workId: number) {
   return found(work);
 }
 
-function record(tx: Tx, actor: Profile, work: Work, event: Omit<typeof events.$inferInsert,
-  "workId" | "actorId" | "technicianId" | "id" | "createdAt">) {
-  return tx.insert(events).values({
+async function record(tx: Tx, actor: Profile, work: Work, event: Omit<typeof events.$inferInsert,
+  "workId" | "actorId" | "technicianId" | "id" | "createdAt">, previous?: Work) {
+  const [created] = await tx.insert(events).values({
     ...event, workId: work.id, actorId: actor.id, technicianId: work.technicianId, createdAt: new Date(),
-  });
+  }).returning();
+  await queueUpdates(tx, work, found(created), previous);
 }
 
 async function attach(tx: Tx, actor: Profile, work: Work, requestIds: number[]) {
@@ -169,7 +171,7 @@ export function patchWork(actor: Profile, workId: number, input: unknown) {
     }).where(eq(works.id, workId)).returning();
     const updated = found(row);
     if (work.technicianId !== updated.technicianId || +work.scheduledAt !== +updated.scheduledAt) {
-      await record(tx, actor, updated, { type: "schedule", scheduledAt: updated.scheduledAt });
+      await record(tx, actor, updated, { type: "schedule", scheduledAt: updated.scheduledAt }, work);
     }
     if (work.publicTitle !== updated.publicTitle ||
       work.outageFrom?.getTime() !== updated.outageFrom?.getTime() ||

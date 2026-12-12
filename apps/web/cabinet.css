@@ -607,3 +607,5 @@ textarea {
     text-align: start;
   }
 }
+
+.copyCommand { display: block; color: var(--accent); font-size: 14px; font-weight: 700; min-height: 40px; text-decoration: underline; text-underline-offset: 3px; }
