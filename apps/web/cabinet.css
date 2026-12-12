@@ -1,0 +1,609 @@
+.login {
+  background: radial-gradient(ellipse at top, #eff6e2, #f9f6ed 73%) !important;
+}
+.signedOut.login section {
+  box-shadow: 0 20px 65px #213d3010;
+}
+.login h1 {
+  font-size: 26px;
+}
+.login .logo {
+  justify-content: center;
+  margin-bottom: 24px;
+}
+.login section svg {
+  width: 30px;
+  height: 30px;
+  margin: 0;
+}
+.login form {
+  text-align: left;
+  background: white;
+  border: none;
+  padding: 8px 0;
+}
+.login form label {
+  margin: 16px 0;
+}
+.login form input {
+  height: 50px;
+  background: #fbfbf8;
+}
+.login form button {
+  width: 100%;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 22px;
+}
+.login form button svg {
+  width: 20px;
+}
+.login section > a:last-child {
+  justify-content: center;
+  margin-top: 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.login section > a:last-child:hover {
+  text-decoration: underline;
+}
+[role="alert"] {
+  color: #99350d;
+  margin: 14px 0;
+}
+.warning {
+  text-align: center;
+  background: #fff1d0;
+  padding: 8px;
+}
+.warning button {
+  text-decoration: underline;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+.operator > span:nth-child(2) {
+  max-width: 16vw;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.profile,
+.body,
+.job,
+.result,
+.subject,
+.references,
+.card {
+  overflow-wrap: anywhere;
+}
+.profile strong {
+  display: block;
+}
+.addresses {
+  min-width: 0;
+}
+.places {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 4px 1px;
+}
+.subject h2,
+.rowText strong,
+.card strong {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.subject small {
+  display: block;
+  margin-top: 6px;
+}
+.body .message,
+.result p,
+.history p {
+  white-space: pre-wrap;
+}
+.body .job .tech {
+  flex-wrap: wrap;
+}
+.option + .option {
+  margin-top: 18px;
+  border-top: 1px solid #eddeba;
+}
+.option .primary,
+.success .primary {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.workflow {
+  margin-top: 14px;
+}
+.workflow .actions:empty {
+  display: none;
+}
+.workflow .actions button {
+  flex: auto;
+  padding: 0 14px;
+}
+.workflow .result {
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: #f1f5ea;
+  margin: 16px 0;
+}
+.result h3 {
+  margin-bottom: 6px;
+}
+.workflow [role="status"] {
+  color: var(--accent);
+  margin: 10px 0;
+}
+textarea {
+  resize: vertical;
+  min-height: 110px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ink);
+  padding: 12px;
+  width: 100%;
+}
+.publication {
+  padding: 16px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-block: 1px solid var(--line);
+  margin: 18px 0;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.publication button,
+.history summary {
+  min-height: 38px;
+  cursor: pointer;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: var(--accent);
+}
+.publication p {
+  margin-top: 4px;
+}
+.history {
+  font-size: 14px;
+  margin-top: 22px;
+}
+.history div {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.body code {
+  display: block;
+  margin: 15px 0;
+  background: #f2f5ed;
+  padding: 14px;
+  border-radius: 12px;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.filtersPanel form {
+  border: 0;
+  box-shadow: none;
+  background: white;
+}
+.filtersPanel:focus {
+  outline: 0;
+}
+.checks {
+  gap: 8px;
+}
+.checks label {
+  position: relative;
+  gap: 8px;
+  border: 0;
+  background: #f3f5ef;
+  min-height: 48px;
+  border-radius: 12px;
+  padding: 10px 34px 10px 12px;
+  line-height: 1.3;
+}
+.checks label:hover {
+  background: #e9efe2;
+}
+.checks label:has(:checked) {
+  color: #124733;
+  background: #def1ce;
+}
+.checks input,
+.availability input {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  min-width: 20px;
+  border-radius: 7px;
+  border: 1px solid #93ab9d;
+  background: white;
+  padding: 0;
+  cursor: pointer;
+}
+.checks input {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.checks input:checked,
+.availability input:checked {
+  background: #164c39;
+  border-color: #164c39;
+}
+.checks input:checked:after,
+.availability input:checked:after {
+  content: "";
+  display: block;
+  width: 9px;
+  height: 5px;
+  border-left: 2px solid white;
+  border-bottom: 2px solid white;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.checks input:focus-visible,
+.availability input:focus-visible {
+  outline: 3px solid #538366;
+  outline-offset: 2px;
+}
+.filtersPanel label {
+  cursor: pointer;
+}
+.filtersPanel select,
+.filtersPanel input:not([type="checkbox"]) {
+  background-color: #f8faf6;
+  border: 1px solid #dce4d8;
+}
+.filtersPanel .back {
+  order: 1;
+  margin: 0;
+}
+.filtersPanel .back svg {
+  display: block;
+}
+.filtersPanel .back:after {
+  display: none;
+}
+.filtersPanel .shortcuts button {
+  min-height: 38px;
+  padding: 0 12px;
+}
+.s4 {
+  --tone: #24573c;
+  --pale: #dceddc;
+  --dot: #45734c;
+}
+.badge.s5 {
+  white-space: normal;
+  max-width: 145px;
+  line-height: 1.25;
+}
+.badge.s5::before {
+  flex-shrink: 0;
+}
+.subject h2,
+.staffName,
+.workName,
+.tech,
+.result,
+.message,
+.operator,
+.job strong {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.equipment {
+  font-size: 14px;
+  color: #475c51;
+  margin-bottom: 16px;
+}
+.s5 {
+  --tone: #8c3716;
+  --pale: #ffe6db;
+  --dot: #c05018;
+}
+@media (min-width: 1001px) {
+  .lanes {
+    display: flex;
+    overflow-x: auto;
+    padding-bottom: 12px;
+    scrollbar-width: thin;
+  }
+  .lane {
+    flex: 1 0 max(250px, calc((100% - 48px) / 4));
+    min-height: 48vh;
+  }
+  .lane h2 {
+    font-size: 16px;
+  }
+}
+@media (max-width: 1100px) {
+  .workLine {
+    gap: 9px;
+  }
+}
+@media (max-width: 680px) {
+  .operator > span:nth-child(2) {
+    max-width: 27vw;
+  }
+  .checks label {
+    font-size: 13px;
+    padding: 8px 30px 8px 9px;
+    gap: 5px;
+  }
+  .checks input {
+    right: 7px;
+  }
+  .checks svg {
+    width: 17px;
+  }
+  .filtersPanel .shortcuts button {
+    padding: 0 8px;
+  }
+  .login section {
+    padding: 25px 20px;
+  }
+  .login h1 {
+    font-size: 23px;
+  }
+  .workflow form,
+  .body form {
+    padding: 14px;
+  }
+  .workflow .actions button {
+    font-size: 14px;
+    padding: 0 8px;
+  }
+  .lanePicker button {
+    min-height: 46px;
+    line-height: 1.2;
+    text-align: left;
+  }
+  .lanePicker button:disabled {
+    cursor: default;
+  }
+  .dialog .line {
+    flex-wrap: wrap;
+  }
+  .dialog .back {
+    order: -1;
+  }
+}
+@media (max-width: 375px) {
+  .checks label {
+    font-size: 12px;
+  }
+}
+
+.technicianHeader .shell {
+  grid-template-columns: 1fr auto;
+}
+.account .profile {
+  width: min(276px, calc(100vw - 28px));
+  padding: 14px;
+}
+.profile strong,
+.profile small {
+  padding-inline: 10px;
+}
+.profile small {
+  color: var(--dim);
+  margin: 2px 0 12px;
+}
+.profile button {
+  min-height: 41px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  margin: 0;
+  text-align: left;
+}
+.profile button svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.profile .profileTelegram {
+  color: var(--accent);
+}
+@media (hover: hover) {
+  .profile .profileTelegram:hover {
+    background: #edf4ed;
+  }
+  .profile .profileExit:hover {
+    background: #fbefea;
+  }
+}
+.operator[aria-expanded="true"] > svg {
+  transform: rotate(-90deg);
+}
+.workspace .heading h1,
+.workspace .pageTitle h1 {
+  margin: 0;
+}
+.toolrow {
+  align-items: stretch;
+}
+.workTools {
+  align-items: flex-start;
+}
+.workTools > .order {
+  min-height: 46px;
+}
+.workName small,
+.staffName small {
+  line-height: 1.35;
+}
+.badge {
+  min-height: 24px;
+  line-height: 1.25;
+}
+.row > .tile,
+.workName > .tile {
+  flex: none;
+}
+.planBody,
+.staffEditor {
+  padding-top: 19px;
+}
+.staffEditor > form {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.staffEditor form > label:first-child {
+  margin-top: 0;
+}
+.planBody .editor .dates,
+.planBody .editor .fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.planBody .editor :is(.dates, .fields) :is(input, select) {
+  min-width: 0;
+}
+.planBody .editor {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.planBody .editor > label:first-child {
+  margin-top: 0;
+}
+.fieldHint {
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.editor > p.fieldHint,
+.inheritedAsset {
+  margin-top: 8px;
+}
+.inheritedAsset strong {
+  display: block;
+}
+.publication {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 20px;
+}
+.publicationLabel {
+  display: block;
+  color: var(--dim);
+  font-weight: 650;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.publication p {
+  color: var(--dim);
+  line-height: 1.45;
+}
+.publication button {
+  text-align: end;
+}
+.specialties {
+  margin: 16px 0 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.specialties legend {
+  margin-bottom: 7px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.specialties small {
+  display: block;
+  margin-top: 6px;
+  color: var(--dim);
+}
+@keyframes cabinetReveal {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@keyframes cabinetBackdrop {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspaceView,
+  .profile,
+  dialog[open] {
+    animation: cabinetReveal 180ms ease-out;
+  }
+  .inbox .details,
+  .body > form,
+  .workflow > form {
+    animation: cabinetReveal 150ms ease-out;
+  }
+  dialog[open]::backdrop {
+    animation: cabinetBackdrop 180ms ease-out;
+  }
+  nav a,
+  .viewToggle a,
+  .places button,
+  .row,
+  .card,
+  .workLine,
+  .filterOpen,
+  .primary,
+  .outline,
+  .profile button,
+  .checks label,
+  .checks input,
+  .availability input {
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      border-color 160ms ease,
+      box-shadow 160ms ease;
+  }
+  .operator > svg {
+    transition: transform 160ms ease;
+  }
+}
+@media (max-width: 680px) {
+  .workTools > .order {
+    min-height: 38px;
+  }
+  .planBody,
+  .staffEditor {
+    padding-top: 16px;
+  }
+  .publication {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .publication button {
+    justify-self: start;
+    text-align: start;
+  }
+}

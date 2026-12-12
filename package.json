@@ -14,6 +14,7 @@
     "db:seed": "tsx db/seed.ts",
     "db:check": "tsx db/check.ts",
     "dev": "concurrently -k -n api,web \"npm run dev:api\" \"npm run dev:web\"",
+    "start": "tsx apps/api/server.ts",
     "dev:api": "tsx watch apps/api/server.ts",
     "dev:web": "vite",
     "dev:bot": "tsx apps/bot/index.ts",

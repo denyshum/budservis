@@ -1,0 +1,737 @@
+.account {
+  position: relative;
+  justify-self: end;
+  z-index: 4;
+}
+.operator {
+  text-align: left;
+  color: white;
+  min-height: 44px;
+}
+.operator > svg {
+  transform: rotate(90deg);
+  width: 16px;
+}
+.profile {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 276px;
+  background: white;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--ink);
+  box-shadow: 0 16px 48px #153c2a22;
+}
+.profile small,
+.workName small,
+.visit small,
+.staffName small {
+  display: block;
+}
+.profile button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: #a6402c;
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 14px;
+  width: 100%;
+  font-size: 14px;
+}
+.signedOut {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  text-align: center;
+}
+.signedOut section {
+  width: min(100%, 440px);
+  background: white;
+  border: 1px solid var(--line);
+  padding: 36px;
+  border-radius: 22px;
+}
+.signedOut svg {
+  height: 42px;
+  width: 42px;
+  margin-bottom: 18px;
+}
+.signedOut p {
+  margin: 14px 0 24px;
+}
+.viewToggle,
+.toolrow,
+.filterOpen,
+.viewToggle a,
+.sortLine,
+.order,
+.chips,
+.chips button,
+.shortcuts,
+.dates,
+.staffName,
+.personLink,
+.pageTitle,
+.pageTitle button,
+.workTools,
+.workName,
+.references,
+.load,
+.availability,
+.workLine,
+.columnTitles {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.viewToggle {
+  border-radius: 12px;
+  background: #f1f3ec;
+  padding: 3px;
+  gap: 2px;
+}
+.viewToggle a {
+  padding: 0 11px;
+  min-height: 34px;
+  gap: 5px;
+  font-size: 13px;
+  border-radius: 9px;
+  color: var(--dim);
+}
+.viewToggle svg,
+.order svg,
+.chips svg {
+  width: 16px;
+}
+.viewToggle [aria-current] {
+  background: white;
+  color: var(--accent);
+  box-shadow: 0 1px 4px #15372e26;
+}
+.filterOpen {
+  background: white;
+  min-height: 46px;
+  border: 1px solid #c9d5ca;
+  padding: 0 13px;
+  border-radius: 12px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.toolrow .search {
+  flex: 1;
+  min-width: 0;
+  padding: 0 11px;
+  gap: 7px;
+}
+.order {
+  font-size: 13px;
+  gap: 4px;
+  white-space: nowrap;
+}
+.order select {
+  min-height: 38px;
+  font-size: inherit;
+}
+.sortLine {
+  justify-content: space-between;
+  padding: 3px 0;
+}
+.rows {
+  max-height: calc(100dvh - 433px);
+  min-height: 240px;
+}
+.rows .row:first-child {
+  margin-top: 0;
+}
+.rows .line {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.rows small b,
+.workName small:first-child {
+  color: var(--ink);
+  font-weight: 800;
+}
+.chips {
+  flex-wrap: wrap;
+  margin-top: 10px;
+  gap: 6px;
+}
+.chips button,
+.shortcuts button {
+  padding: 5px 9px;
+  background: var(--soft);
+  font-size: 13px;
+  color: var(--accent);
+  border-radius: 12px;
+}
+.chips button:last-child {
+  background: none;
+  text-decoration: underline;
+}
+.chips svg {
+  height: 15px;
+}
+dialog.filtersPanel {
+  width: min(92vw, 490px);
+  height: fit-content;
+  margin: auto;
+  border-radius: 22px;
+  max-height: 94dvh;
+}
+.filtersPanel form {
+  background: white;
+  padding: 22px;
+  border: 0;
+}
+.filtersPanel h3 {
+  margin: 18px 0 8px;
+}
+.checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.checks label,
+label.availability {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.checks label {
+  font-size: 14px;
+  margin: 0;
+  border: 1px solid var(--line);
+  padding: 8px 10px;
+  border-radius: 10px;
+  min-height: 44px;
+}
+.checks label:has(:checked) {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.checks input,
+.availability input {
+  width: 18px;
+  min-height: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  flex: none;
+  margin: 0;
+  padding: 0;
+}
+.availability {
+  padding-block: 8px;
+}
+.shortcuts {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.shortcuts button {
+  min-height: 36px;
+}
+.dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.dates input {
+  min-width: 0;
+  padding: 0 8px;
+}
+form select,
+form input {
+  min-width: 0;
+  max-width: 100%;
+}
+form [role="alert"] {
+  color: #9c341b;
+  margin-top: 10px;
+}
+form button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.editor {
+  padding: 16px;
+}
+.boardTools {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.boardTools h1 {
+  margin: 0;
+}
+.boardTools .controls {
+  margin-left: auto;
+  flex: 1;
+  max-width: 480px;
+}
+.boardTools .search {
+  background: white;
+}
+button.job {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  gap: 12px;
+  border: 1px solid var(--line);
+}
+.job + .job {
+  margin-top: 10px;
+}
+.job .tech svg {
+  width: 16px;
+}
+.details .subject h2,
+.staffName,
+.workName,
+.job,
+.personLink {
+  overflow-wrap: anywhere;
+}
+.dialog .topline {
+  justify-content: space-between;
+}
+dialog .topline .back {
+  margin-left: auto;
+}
+.blockTitle {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  margin: 24px 0 14px;
+}
+.personLink {
+  margin: 18px 0;
+}
+.staffName {
+  gap: 12px;
+}
+.staffName strong {
+  font-size: 19px;
+}
+.staffName small {
+  margin-top: 4px;
+}
+.staffName .avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: #e6f2dc;
+  font-size: 17px;
+}
+.staffName + p {
+  margin: 12px 0 16px;
+  color: var(--dim);
+}
+.pageTitle,
+.workTools {
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.pageTitle .primary {
+  flex: none;
+  min-height: 46px;
+}
+.directory {
+  padding: 32px 0;
+}
+.directory .search {
+  margin-left: auto;
+  width: min(355px, 40%);
+  background: white;
+}
+.roster {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.roster > button {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 18px;
+  padding: 24px;
+  text-align: left;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  min-width: 0;
+}
+.roster .line {
+  color: var(--accent);
+  font-size: 14px;
+  width: 100%;
+}
+.load {
+  align-self: stretch;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dim);
+  padding: 16px 0;
+  border-block: 1px solid var(--line);
+  margin-top: auto;
+}
+.load b {
+  display: block;
+  font-size: 22px;
+  color: var(--ink);
+}
+.workTools .controls {
+  width: min(100%, 550px);
+}
+.workTools .search {
+  background: white;
+}
+.jobList {
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  margin-bottom: 36px;
+  background: white;
+}
+.workLine,
+.columnTitles {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(280px, 2.4fr) 1fr 1.15fr 0.86fr 130px 20px;
+  gap: 16px;
+  text-align: left;
+  padding: 14px 24px;
+  font-size: 14px;
+}
+.columnTitles {
+  background: #edefe5;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 700;
+}
+.workLine {
+  border-top: 1px solid var(--line);
+}
+.workLine .badge {
+  justify-self: start;
+}
+.workLine .tech {
+  font-size: 13px;
+}
+.workName {
+  gap: 14px;
+}
+.workName strong {
+  display: block;
+  font-size: 16px;
+  margin: 2px 0;
+}
+.references {
+  flex-wrap: wrap;
+  font-size: 12px;
+  gap: 5px;
+}
+.references span {
+  background: #eaf0ea;
+  color: #21523f;
+  padding: 3px 7px;
+  border-radius: 6px;
+}
+@media (hover: hover) {
+  .filterOpen:hover,
+  .workLine:hover,
+  .job:hover,
+  .roster button:hover,
+  .viewToggle a:hover {
+    background: #f1f7ed;
+    border-color: #97b7a2;
+  }
+}
+
+@media (max-width: 1150px) {
+  .roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .workLine,
+  .columnTitles {
+    padding: 14px;
+    grid-template-columns: minmax(255px, 2fr) 0.8fr 1fr 0.7fr 118px 18px;
+    gap: 10px;
+  }
+  .workLine .avatar {
+    display: none;
+  }
+  .boardTools {
+    gap: 10px;
+  }
+}
+@media (max-width: 1000px) {
+  .operator > span:nth-child(2) {
+    display: none;
+  }
+  .inbox .drawing {
+    display: block;
+    width: 22%;
+    height: 76%;
+    right: 0;
+    top: 0;
+  }
+  .inbox .subject h2 {
+    max-width: 78%;
+    font-size: 23px;
+  }
+  .boardTools {
+    flex-wrap: wrap;
+  }
+  .boardTools .controls {
+    max-width: none;
+    flex-basis: 100%;
+    order: 4;
+    margin: 4px 0 0;
+  }
+  .boardTools .order {
+    margin-left: auto;
+  }
+  .columnTitles {
+    display: none;
+  }
+  .workLine {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 16px;
+  }
+  .workLine > svg {
+    display: none;
+  }
+  .workLine .workName {
+    grid-column: 1/-1;
+  }
+  .workLine .visit {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .visit small {
+    display: inline;
+    margin-left: 6px;
+  }
+  .workLine .badge {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+  }
+  .workLine .references {
+    justify-content: end;
+  }
+  .workLine .tech {
+    grid-column: 1;
+    grid-row: 3;
+  }
+}
+@media (max-width: 860px) {
+  .rows {
+    max-height: none;
+    overflow: visible;
+    min-height: 0;
+  }
+  .operator > span:nth-child(2) {
+    display: block;
+  }
+  .account {
+    justify-self: end;
+  }
+  .roster > button {
+    padding: 18px;
+  }
+}
+@media (max-width: 730px) {
+  .directory .pageTitle {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .directory .search {
+    order: 3;
+    width: 100%;
+  }
+  .roster {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 680px) {
+  header nav {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  header .operator {
+    gap: 6px;
+  }
+  .profile {
+    top: 100%;
+  }
+  .inbox .heading h1 {
+    font-size: 22px;
+  }
+  .operator > svg {
+    width: 14px;
+  }
+  .operator > span:nth-child(2) {
+    font-size: 12px;
+  }
+  .viewToggle a {
+    font-size: 13px;
+    padding: 0 8px;
+    min-height: 36px;
+  }
+  .toolrow {
+    gap: 6px;
+  }
+  .filterOpen {
+    font-size: 13px;
+    padding: 0 9px;
+    gap: 5px;
+  }
+  .search input::placeholder {
+    font-size: 13px;
+  }
+  .boardTools .viewToggle {
+    margin-left: auto;
+  }
+  .boardTools .order {
+    order: 5;
+  }
+  .boardTools .search {
+    margin-top: 0;
+    width: auto;
+  }
+  .boardTools .controls {
+    min-width: 0;
+  }
+  .boardTools {
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+  .workTools {
+    display: block;
+    margin-bottom: 6px;
+  }
+  .workTools .order {
+    justify-content: end;
+  }
+  .directory {
+    padding: 14px 0;
+  }
+  .pageTitle {
+    margin-bottom: 12px;
+  }
+  .pageTitle .primary {
+    font-size: 13px;
+    padding: 0 12px;
+    min-height: 42px;
+    gap: 5px;
+  }
+  .workLine .workName {
+    gap: 10px;
+  }
+  .workLine .workName small {
+    font-size: 12px;
+  }
+  .workLine .visit {
+    font-size: 13px;
+  }
+  .workLine .badge {
+    font-size: 11px;
+  }
+  .workLine .tech {
+    font-size: 12px;
+  }
+  .workLine {
+    grid-template-columns: 1fr 112px;
+    padding: 14px 12px;
+  }
+  .filtersPanel form {
+    padding: 18px 14px;
+  }
+  .filtersPanel .actions {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .filtersPanel .actions button {
+    padding: 0 14px;
+  }
+  .checks label {
+    padding: 6px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  .dates input {
+    font-size: 14px;
+  }
+  .editor {
+    padding: 12px;
+  }
+  .editor .dates {
+    grid-template-columns: 1fr;
+  }
+  dialog .topline .back {
+    margin-left: -8px;
+  }
+  dialog .subject:has(.drawing) h2 {
+    max-width: 78%;
+    font-size: 22px;
+  }
+  dialog .drawing {
+    max-height: 98px;
+  }
+  dialog .topline {
+    flex-wrap: wrap;
+  }
+  .job {
+    gap: 8px;
+    padding: 12px;
+  }
+  .job .tech {
+    font-size: 13px;
+  }
+  .staffName h2 {
+    font-size: 22px;
+  }
+}
+@media (max-width: 380px) {
+  .checks svg,
+  .viewToggle svg {
+    display: none;
+  }
+  nav a {
+    gap: 3px;
+  }
+  .operator > span:nth-child(2) {
+    display: none;
+  }
+  .filterOpen {
+    font-size: 12px;
+  }
+  .toolrow .search {
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .toolrow .search svg {
+    width: 16px;
+  }
+  .pageTitle h1 {
+    font-size: 21px;
+  }
+  .pageTitle .primary {
+    font-size: 12px;
+    padding: 0 9px;
+  }
+  .load {
+    font-size: 11px;
+  }
+  .topline small {
+    font-size: 11px;
+  }
+  dialog .subject:has(.drawing) h2 {
+    font-size: 20px;
+  }
+}

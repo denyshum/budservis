@@ -15,11 +15,15 @@ async function seed() {
   const password = z.string().min(12).max(128).parse(process.env.DEMO_PASSWORD);
   const accounts = [
     { id: 1, name: "Ірина Лісова", role: "dispatcher", login: "dispatcher" },
-    { id: 2, name: "Олег Вербовий", role: "technician", login: "master1" },
-    { id: 3, name: "Анна Кленова", role: "technician", login: "master2" },
+    { id: 2, name: "Олег Вербовий", role: "technician", login: "master1", specialties: ["water", "electricity", "lift", "ventilation"] as const },
+    { id: 3, name: "Анна Кленова", role: "technician", login: "master2", specialties: ["lift", "ventilation"] as const },
   ] as const;
   const staff: (typeof users.$inferInsert)[] = [];
-  for (const account of accounts) staff.push({ ...account, passwordHash: await hashPassword(password) });
+  for (const account of accounts) staff.push({
+    ...account,
+    specialties: "specialties" in account ? [...account.specialties] : [],
+    passwordHash: await hashPassword(password),
+  });
 
   await db.transaction(async tx => {
     await tx.insert(users).values(staff).onConflictDoNothing({ target: users.id });

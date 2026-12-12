@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  pgTable, pgEnum, integer, text, timestamp, foreignKey, unique, index, check, jsonb,
+  pgTable, pgEnum, boolean, integer, text, timestamp, foreignKey, unique, index, check, jsonb,
 } from "drizzle-orm/pg-core";
 import { roles, statuses, systems } from "../shared/domain";
 
@@ -21,6 +21,9 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash").notNull(),
   role: role().notNull(),
   telegramId: text("telegram_id").unique(),
+  specialty: text().notNull().default(""), // Retain legacy free-form values for review.
+  specialties: system().array().notNull().default(sql`'{}'::"system"[]`),
+  available: boolean().notNull().default(true),
 }, t => [check("technician_telegram", sql`${t.telegramId} is null or ${t.role} = 'technician'`)]);
 
 export const sessions = pgTable("sessions", {

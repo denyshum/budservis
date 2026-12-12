@@ -2,7 +2,7 @@ import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/client";
 import { buildings, events, requests, users, works } from "../db/schema";
-import type { Profile } from "./domain";
+import type { Profile, System } from "./domain";
 import { WorkflowError } from "./errors";
 import { readRequests, staffRequest } from "./requests";
 import { nextStatus, similarity } from "./rules";
@@ -39,13 +39,20 @@ export function technicians(user: Profile) {
     .where(eq(users.role, "technician")).orderBy(users.id);
 }
 
-async function checkAssignment(tx: Tx, technicianId?: number, scheduledAt?: Date) {
+async function checkAssignment(tx: Tx, system: System, technicianId?: number, scheduledAt?: Date) {
   if (scheduledAt && scheduledAt <= new Date()) {
     throw new WorkflowError("INVALID_INPUT", "Виберіть час у майбутньому.");
   }
   if (technicianId) {
-    const [tech] = await tx.select({ role: users.role }).from(users).where(eq(users.id, technicianId));
-    if (tech?.role !== "technician") throw new WorkflowError("INVALID_INPUT", "Виберіть майстра.");
+    const [tech] = await tx.select({
+      role: users.role, available: users.available, specialties: users.specialties,
+    }).from(users).where(eq(users.id, technicianId)).for("share");
+    if (tech?.role !== "technician" || !tech.available) {
+      throw new WorkflowError("INVALID_INPUT", "Виберіть доступного майстра.");
+    }
+    if (!tech.specialties.includes(system)) {
+      throw new WorkflowError("INVALID_INPUT", "У профілі майстра немає спеціалізації для цієї системи.");
+    }
   }
 }
 
@@ -94,7 +101,7 @@ export function createWork(actor: Profile, input: unknown) {
   const { requestIds, ...fields } = parse(newWork, input);
   return db.transaction(async tx => {
     const entranceId = await resolveEntrance(tx, fields);
-    await checkAssignment(tx, fields.technicianId, fields.scheduledAt);
+    await checkAssignment(tx, fields.system, fields.technicianId, fields.scheduledAt);
     const work = found((await tx.insert(works).values({ ...fields, entranceId }).returning())[0]);
     await record(tx, actor, work, { type: "schedule", scheduledAt: work.scheduledAt });
     if (requestIds.length) await attach(tx, actor, work, requestIds);
@@ -149,7 +156,8 @@ export function patchWork(actor: Profile, workId: number, input: unknown) {
     const work = await lockedWork(tx, workId);
     if (patch.technicianId || patch.scheduledAt) {
       if (work.status !== "scheduled") throw new WorkflowError("INVALID_TRANSITION");
-      await checkAssignment(tx, patch.technicianId, patch.scheduledAt);
+      const replacement = patch.technicianId === work.technicianId ? undefined : patch.technicianId;
+      await checkAssignment(tx, work.system, replacement, patch.scheduledAt);
     }
     const publicTitle = patch.publicTitle === undefined ? work.publicTitle : patch.publicTitle;
     if (patch.outage && !publicTitle) throw new WorkflowError("INVALID_INPUT", "Вкажіть публічний заголовок.");

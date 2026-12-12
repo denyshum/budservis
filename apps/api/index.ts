@@ -13,6 +13,7 @@ import { issueLinkCode, staffWorks } from "../../shared/staff";
 import type { Profile } from "../../shared/domain";
 import { authenticate, fail, login, logout } from "./auth";
 
+import { workspace, createTechnician, editTechnician } from "./cabinet";
 export const app = express();
 app.disable("x-powered-by");
 app.use((_req, res, next) => {
@@ -71,6 +72,15 @@ app.post("/api/auth/telegram-code", authenticate, async (_req, res) => {
 
 app.get("/api/buildings/:id/assets", authenticate, async (req, res) => {
   res.json(await buildingAssets(parse(pathId, req.params.id)));
+});
+app.get("/api/workspace", authenticate, async (_req, res) => {
+  res.json(await workspace(res.locals.user));
+});
+app.post("/api/technicians", authenticate, async (req, res) => {
+  res.status(201).json(await createTechnician(res.locals.user, req.body));
+});
+app.patch("/api/technicians/:id", authenticate, async (req, res) => {
+  res.json(await editTechnician(res.locals.user, parse(pathId, req.params.id), req.body));
 });
 app.get("/api/technicians", authenticate, async (_req, res) => {
   res.json({ items: await technicians(res.locals.user) });
