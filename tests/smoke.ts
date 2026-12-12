@@ -7,7 +7,7 @@ import { createBot } from "../apps/bot/bot";
 import { hashPassword } from "../apps/api/password";
 import type { StaffWork } from "../shared/domain";
 
-const root = "http://127.0.0.1:5173";
+const root = "http://127.0.0.1:" + (process.env.SMOKE_PORT ?? "5173");
 let cookie = "";
 async function call(path: string, status: number, data?: unknown) {
   const response = await fetch(root + "/api/" + path, {

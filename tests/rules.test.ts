@@ -29,6 +29,19 @@ test("Для повторного виїзду потрібні причина �
   assert.throws(() => nextStatus(review, dispatcher, { ...action, reason: "" }, new Date(1000)), /INVALID_INPUT/);
 });
 
+test("Майстер записує причину, новий час визначає диспетчер", () => {
+  const active = { ...work, status: "in_progress" } as const;
+  const request = { type: "request_revisit", reason: "Немає деталі" } as const;
+  assert.throws(() => nextStatus(active, dispatcher, request), /FORBIDDEN/);
+  assert.throws(() => nextStatus(active, tech, { ...request, reason: " " }), /INVALID_INPUT/);
+  const pending = { ...work, status: nextStatus(active, tech, request) };
+  assert.equal(pending.status, "revisit_requested");
+  const revisit = { type: "revisit", scheduledAt: new Date(2000) } as const;
+  assert.throws(() => nextStatus(pending, tech, revisit), /FORBIDDEN/);
+  assert.throws(() => nextStatus(pending, dispatcher, { type: "complete" }), /INVALID_TRANSITION/);
+  assert.equal(nextStatus(pending, dispatcher, revisit, new Date(1000)), "scheduled");
+});
+
 test("Схожість за обладнанням, під’їздом та системою будинку", () => {
   const request = { buildingId: 1, entranceId: 2, equipmentId: 4, system: "lift" } as const;
   const candidate = { ...request, status: "scheduled" } as const;

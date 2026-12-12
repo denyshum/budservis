@@ -1,0 +1,106 @@
+import { and, desc, eq, getTableColumns, isNull, type SQL } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "../db/client";
+import { buildings, drafts, entrances, equipment, requests, works } from "../db/schema";
+import type { Profile } from "./domain";
+import { WorkflowError } from "./errors";
+import { dispatcher, found, id, note, parse, resolveEntrance, target, type Tx } from "./validation";
+
+const telegram = z.string().regex(/^[1-9]\d{0,18}$/);
+const draftInput = z.strictObject({
+  ...target, buildingId: id.nullable(), system: target.system.nullable(), description: note.nullable(),
+}).partial();
+const { residentTelegramId: owner, ...draftFields } = getTableColumns(drafts);
+const { residentTelegramId: sender, ...requestFields } = getTableColumns(requests);
+
+export function listBuildings() {
+  return db.select().from(buildings).orderBy(buildings.id);
+}
+
+export async function buildingAssets(buildingId: number) {
+  parse(id, buildingId);
+  found((await db.select().from(buildings).where(eq(buildings.id, buildingId)))[0]);
+  return {
+    entrances: await db.select({ id: entrances.id, number: entrances.number }).from(entrances)
+      .where(eq(entrances.buildingId, buildingId)).orderBy(entrances.number),
+    equipment: await db.select({
+      id: equipment.id, name: equipment.name, system: equipment.system, entranceId: equipment.entranceId,
+    }).from(equipment).where(eq(equipment.buildingId, buildingId)).orderBy(equipment.id),
+  };
+}
+
+export async function createDraft(tg: string, input: unknown = {}) {
+  const residentTelegramId = parse(telegram, tg);
+  const fields = parse(draftInput, input);
+  return db.transaction(async tx => {
+    const entranceId = await resolveEntrance(tx, fields);
+    const [draft] = await tx.insert(drafts).values({ ...fields, entranceId, residentTelegramId })
+      .onConflictDoNothing({ target: owner }).returning(draftFields);
+    if (!draft) throw new WorkflowError("DRAFT_EXISTS");
+    return draft;
+  });
+}
+
+export async function getDraft(tg: string) {
+  const [draft] = await db.select(draftFields).from(drafts).where(eq(owner, parse(telegram, tg)));
+  return draft ?? null;
+}
+
+async function lockedDraft(tx: Tx, tg: string) {
+  const [draft] = await tx.select(draftFields).from(drafts)
+    .where(eq(owner, parse(telegram, tg))).for("update");
+  return found(draft);
+}
+
+export async function updateDraft(tg: string, input: unknown) {
+  const patch = parse(draftInput.refine(value => Object.keys(value).length > 0), input);
+  return db.transaction(async tx => {
+    const draft = await lockedDraft(tx, tg);
+    const entranceId = await resolveEntrance(tx, { ...draft, ...patch });
+    const [updated] = await tx.update(drafts).set({ ...patch, entranceId, updatedAt: new Date() })
+      .where(eq(drafts.id, draft.id)).returning(draftFields);
+    return found(updated);
+  });
+}
+
+export async function deleteDraft(tg: string) {
+  const [draft] = await db.delete(drafts).where(eq(owner, parse(telegram, tg))).returning({ id: drafts.id });
+  found(draft);
+}
+
+export function submitDraft(tg: string) {
+  return db.transaction(async tx => {
+    const draft = await lockedDraft(tx, tg);
+    const fields = parse(z.object({ ...target, description: note }), draft);
+    const entranceId = await resolveEntrance(tx, fields);
+    const [request] = await tx.insert(requests)
+      .values({ ...fields, entranceId, residentTelegramId: tg }).returning(requestFields);
+    await tx.delete(drafts).where(eq(drafts.id, draft.id));
+    return { ...found(request), status: "submitted" as const };
+  });
+}
+
+export async function readRequests(where?: SQL, connection: typeof db | Tx = db) {
+  const rows = await connection.select({ ...requestFields, status: works.status }).from(requests)
+    .leftJoin(works, eq(works.id, requests.workId)).where(where)
+    .orderBy(desc(requests.createdAt), desc(requests.id));
+  return rows.map(row => ({ ...row, status: row.status ?? "submitted" as const }));
+}
+
+export function residentRequests(tg: string) {
+  return readRequests(eq(sender, parse(telegram, tg)));
+}
+
+export async function residentRequest(tg: string, requestId: number) {
+  return found((await readRequests(and(eq(sender, parse(telegram, tg)), eq(requests.id, parse(id, requestId)))))[0]);
+}
+
+export function staffRequests(user: Profile, unassigned: boolean) {
+  dispatcher(user);
+  return readRequests(unassigned ? isNull(requests.workId) : undefined);
+}
+
+export async function staffRequest(user: Profile, requestId: number) {
+  dispatcher(user);
+  return found((await readRequests(eq(requests.id, parse(id, requestId))))[0]);
+}

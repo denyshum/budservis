@@ -1,6 +1,6 @@
 export const roles = ["dispatcher", "technician"] as const;
-export const systems = ["water", "heating", "electricity", "lift", "sewage"] as const;
-export const statuses = ["scheduled", "in_progress", "in_review", "completed"] as const;
+export const systems = ["water", "heating", "electricity", "lift", "sewage", "ventilation"] as const;
+export const statuses = ["scheduled", "in_progress", "in_review", "completed", "revisit_requested"] as const;
 
 export type Role = typeof roles[number];
 export type WorkStatus = typeof statuses[number];
@@ -11,6 +11,7 @@ export const statusLabels = {
   scheduled: "Заплановано",
   in_progress: "У роботі",
   in_review: "На перевірці",
+  revisit_requested: "Потрібен повторний виїзд",
   completed: "Завершено",
 } satisfies Record<WorkStatus, string>;
 export const systemLabels = {
@@ -19,6 +20,7 @@ export const systemLabels = {
   electricity: "Електропостачання",
   lift: "Ліфт",
   sewage: "Каналізація",
+  ventilation: "Вентиляція",
 } satisfies Record<System, string>;
 
 export type Profile = { id: number; name: string; role: Role };

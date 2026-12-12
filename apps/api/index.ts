@@ -2,20 +2,25 @@ import express, { type ErrorRequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db, pool } from "../../db/client";
-import { buildings, entrances, users, works } from "../../db/schema";
+import { db } from "../../db/client";
+import { entrances, users, works } from "../../db/schema";
+import { parse, pathId } from "../../shared/validation";
+import {
+  actOnWork, buildingAssets, createWork, linkRequests, listBuildings, patchWork, similarWorks,
+  staffRequest, staffRequests, technicians, workDetails, WorkflowError,
+} from "../../shared/workflow";
 import { issueLinkCode, staffWorks } from "../../shared/staff";
 import type { Profile } from "../../shared/domain";
 import { authenticate, fail, login, logout } from "./auth";
 
-const app = express();
+export const app = express();
 app.disable("x-powered-by");
 app.use((_req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
 });
 app.use((req, res, next) => {
-  if (req.method === "POST" && !req.is("application/json")) {
+  if ((req.method === "POST" || req.method === "PATCH") && !req.is("application/json")) {
     return fail(res, 415, "JSON_REQUIRED", "Очікується JSON.");
   }
   next();
@@ -32,12 +37,11 @@ app.get("/api/health", async (_req, res) => {
 });
 
 app.get("/api/public/buildings", async (_req, res) => {
-  res.json({ items: await db.select().from(buildings).orderBy(asc(buildings.id)) });
+  res.json({ items: await listBuildings() });
 });
 
 app.get("/api/public/works", async (req, res) => {
-  const id = z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.int().max(2147483647))
-    .safeParse(req.query.buildingId);
+  const id = pathId.safeParse(req.query.buildingId);
   if (!id.success) return fail(res, 400, "INVALID_INPUT", "Виберіть будинок.");
   const rows = await db.select({
     id: works.id, title: works.publicTitle, system: works.system, entrance: entrances.number,
@@ -65,16 +69,44 @@ app.post("/api/auth/telegram-code", authenticate, async (_req, res) => {
   res.status(201).json(await issueLinkCode(user.id));
 });
 
+app.get("/api/buildings/:id/assets", authenticate, async (req, res) => {
+  res.json(await buildingAssets(parse(pathId, req.params.id)));
+});
+app.get("/api/technicians", authenticate, async (_req, res) => {
+  res.json({ items: await technicians(res.locals.user) });
+});
+app.get("/api/requests", authenticate, async (req, res) => {
+  const query = parse(z.strictObject({ unassigned: z.enum(["true", "false"]).optional() }), req.query);
+  res.json({ items: await staffRequests(res.locals.user, query.unassigned === "true") });
+});
+app.get("/api/requests/:id", authenticate, async (req, res) => {
+  res.json(await staffRequest(res.locals.user, parse(pathId, req.params.id)));
+});
+app.get("/api/requests/:id/similar-works", authenticate, async (req, res) => {
+  res.json({ items: await similarWorks(res.locals.user, parse(pathId, req.params.id)) });
+});
+app.post("/api/works", authenticate, async (req, res) => {
+  res.status(201).json(await createWork(res.locals.user, req.body));
+});
+app.get("/api/works/:id", authenticate, async (req, res) => {
+  res.json(await workDetails(res.locals.user, parse(pathId, req.params.id)));
+});
+app.patch("/api/works/:id", authenticate, async (req, res) => {
+  res.json(await patchWork(res.locals.user, parse(pathId, req.params.id), req.body));
+});
+app.post("/api/works/:id/requests", authenticate, async (req, res) => {
+  res.json(await linkRequests(res.locals.user, parse(pathId, req.params.id), req.body));
+});
+app.post("/api/works/:id/actions", authenticate, async (req, res) => {
+  res.json(await actOnWork(res.locals.user, parse(pathId, req.params.id), req.body));
+});
+
 app.use((_req, res) => fail(res, 404, "NOT_FOUND", "Маршрут не знайдено."));
 const onError: ErrorRequestHandler = (err, _req, res, _next) => {
+  if (err instanceof WorkflowError) return fail(res, err.status, err.code, err.message);
   if (err.status === 400) return fail(res, 400, "INVALID_INPUT", "Некоректний JSON.");
   if (err.status === 413) return fail(res, 413, "BODY_TOO_LARGE", "Завеликий запит.");
   console.error("Помилка API", err.name, err.cause?.code);
   fail(res, 500, "INTERNAL_ERROR", "Внутрішня помилка сервера.");
 };
 app.use(onError);
-
-const server = app.listen(3000, "127.0.0.1", () => console.log("API http://127.0.0.1:3000/api/health"));
-for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.once(signal, () => server.close(() => void pool.end()));
-}

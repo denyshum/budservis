@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  pgTable, pgEnum, integer, text, timestamp, foreignKey, unique, index, check,
+  pgTable, pgEnum, integer, text, timestamp, foreignKey, unique, index, check, jsonb,
 } from "drizzle-orm/pg-core";
 import { roles, statuses, systems } from "../shared/domain";
 
@@ -10,7 +10,9 @@ const time = (name: string) => timestamp(name, { withTimezone: true });
 export const role = pgEnum("role", roles);
 export const workStatus = pgEnum("work_status", statuses);
 export const system = pgEnum("system", systems);
-export const eventType = pgEnum("event_type", ["schedule", "start", "submit", "revisit", "complete"]);
+export const eventType = pgEnum("event_type", [
+  "schedule", "start", "submit", "revisit", "complete", "request_revisit", "link", "publish",
+]);
 
 export const users = pgTable("users", {
   id: id(),
@@ -69,6 +71,7 @@ export const works = pgTable("works", {
   scheduledAt: time("scheduled_at").notNull(),
   status: workStatus().notNull().default("scheduled"),
   result: text(),
+  revisitReason: text("revisit_reason"),
   publicTitle: text("public_title"),
   outageFrom: time("outage_from"),
   outageTo: time("outage_to"),
@@ -83,6 +86,20 @@ export const works = pgTable("works", {
   index("assigned_works").on(t.technicianId, t.scheduledAt),
 ]);
 
+export const drafts = pgTable("request_drafts", {
+  id: id(),
+  residentTelegramId: text("resident_telegram_id").notNull().unique(),
+  buildingId: integer("building_id").references(() => buildings.id),
+  entranceId: integer("entrance_id"),
+  system: system(),
+  equipmentId: integer("equipment_id"),
+  description: text(),
+  updatedAt: time("updated_at").notNull().defaultNow(),
+}, t => [
+  foreignKey({ columns: [t.buildingId, t.entranceId], foreignColumns: [entrances.buildingId, entrances.id] }),
+  foreignKey({ columns: [t.buildingId, t.system, t.equipmentId], foreignColumns: [equipment.buildingId, equipment.system, equipment.id] }),
+]);
+
 export const requests = pgTable("requests", {
   id: id(),
   ...target(),
@@ -95,6 +112,7 @@ export const requests = pgTable("requests", {
   foreignKey({ columns: [t.buildingId, t.system, t.equipmentId], foreignColumns: [equipment.buildingId, equipment.system, equipment.id] }),
   foreignKey({ columns: [t.buildingId, t.system, t.workId], foreignColumns: [works.buildingId, works.system, works.id] }),
   index("requests_by_work").on(t.workId),
+  index("requests_by_resident").on(t.residentTelegramId, t.createdAt),
 ]);
 
 export const events = pgTable("work_events", {
@@ -105,6 +123,12 @@ export const events = pgTable("work_events", {
   createdAt: time("created_at").notNull().defaultNow(),
   scheduledAt: time("scheduled_at"),
   note: text(),
+  technicianId: integer("technician_id").references(() => users.id),
+  requestIds: integer("request_ids").array(),
+  publication: jsonb().$type<{
+    publicTitle: string | null;
+    outage: { from: string; to: string } | null;
+  }>(),
 }, t => [
   check("visit_time", sql`${t.type} not in ('schedule','revisit') or ${t.scheduledAt} is not null`),
   check("event_note", sql`${t.type} not in ('submit','revisit') or coalesce(trim(${t.note}), '') <> ''`),
