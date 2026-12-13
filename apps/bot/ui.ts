@@ -93,6 +93,27 @@ export function requestProgress(item: Progress, event?: string) {
       return "✅ <b>Роботу завершено</b>\nДиспетчер підтвердив виконання роботи. Якщо проблема залишилася, подайте нову заявку.";
   }
 }
+export function houseProgress(work: { status: WorkStatus; scheduledAt: Date }, event?: string) {
+  switch (work.status) {
+    case "scheduled": {
+      const title =
+        event === "schedule"
+          ? "Час виїзду майстра змінено"
+          : event === "revisit"
+            ? "Призначено повторний виїзд"
+            : "Заплановано виїзд майстра";
+      return "📅 <b>" + title + "</b>\n" + kyivTime(work.scheduledAt) + " за київським часом.";
+    }
+    case "in_progress":
+      return "🛠 <b>Майстер розпочав роботу</b>\nРоботи ще тривають.";
+    case "in_review":
+      return "🔎 <b>Робота на перевірці</b>\nМайстер передав результат диспетчеру. Завершення ще не підтверджено.";
+    case "revisit_requested":
+      return "📅 <b>Потрібен повторний виїзд</b>\nМайстер повідомив, що роботу ще не завершено. Диспетчер уточнює новий час.";
+    case "completed":
+      return "✅ <b>Роботу завершено</b>\nДиспетчер перевірив результат і закрив роботу.";
+  }
+}
 export function requestSummary(description: string, length = 100) {
   const text = Array.from(description.replace(/\s+/g, " ").trim());
   return escapeHtml(text.slice(0, length).join("")) + (text.length > length ? "…" : "");

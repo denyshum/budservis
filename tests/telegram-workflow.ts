@@ -57,8 +57,8 @@ function telegram() {
     });
   }
 
-  function person(id: number) {
-    const from = { id, is_bot: false, first_name: "Тест" };
+  function person(id: number, username?: string) {
+    const from = { id, username, is_bot: false, first_name: "Тест" };
     const chat = { id, type: "private", first_name: "Тест" } as const;
     let last: Reply;
     async function send(update: Update) {
@@ -126,7 +126,7 @@ function telegram() {
 
 export async function testTelegramWorkflows(dispatch: Api, master: Api) {
   const bot = telegram();
-  const alice = bot.person(920000001),
+  const alice = bot.person(920000001, "test_alice"),
     bob = bot.person(920000002),
     tech = bot.person(920000003);
   for (const resident of [alice, bob]) {
@@ -171,6 +171,13 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
     bot.restart();
     assert.match(await resident.say("Повідомити про проблему"), new RegExp(description));
     if (resident === alice) {
+      assert.match(resident.last.message.text, /@test_alice/);
+      await resident.press("Додати телефон");
+      assert.match(await resident.say("123"), /Перевірте номер/);
+      await resident.say("050 111 22 33");
+      await resident.press("Прибрати телефон");
+      await resident.press("Додати телефон");
+      await resident.say("050 111 22 33");
       await resident.press("Редагувати опис");
       assert.match(await resident.say("Ліфт зупинився між поверхами", resident.last), /між поверхами/);
     }
@@ -186,8 +193,25 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
   for (const id of requests) {
     const request = await dispatch(`requests/${id}`);
     assert.equal(request.entranceId, 2);
+    assert.equal(request.telegram.username, id === first ? "test_alice" : null);
+    assert.equal(request.contact, id === first ? "+380501112233" : null);
   }
 
+  const qa = "requests/" + second + "/question";
+  await master(qa, { question: "Чужа заявка" }, 403);
+  const { id: questionId } = await dispatch(qa, { question: "Коли зручно <зустріти> майстра?" }, 201);
+  await dispatch(qa, { question: "Дубль" }, 409);
+  bot.restart();
+  const incoming = await bot.flush();
+  assert.equal(incoming.length, 1);
+  assert.equal(incoming[0]!.chat.id, 920000002);
+  assert.match(incoming[0]!.text, /&lt;зустріти&gt;/);
+  assert.match(await alice.callback("answer:" + questionId), /Запис не знайдено/);
+  await bob.callback("answer:" + questionId);
+  bot.restart();
+  assert.match(await bob.say("Завтра після 12"), /Відповідь додано/);
+  assert.match(await bob.callback("answer:" + questionId), /Запис не знайдено/);
+  assert.equal((await dispatch("requests/" + second)).clarification.answer, "Завтра після 12");
   const future = (hours: number) => new Date(Date.now() + hours * 3600000).toISOString();
   const kyiv = new Intl.DateTimeFormat("uk-UA", {
     timeZone: "Europe/Kyiv",
@@ -230,6 +254,8 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
   assert.equal(publications.length, 1);
   assert.equal(publications[0]!.chat.id, 920000001);
   assert.ok(publications[0]!.text.includes(publicTitle));
+  assert.match(publications[0]!.text, /Під’їзд №2/);
+  assert.doesNotMatch(publications[0]!.text, /test_alice|380501112233|після 12/);
   await alice.say("Сповіщення");
   await alice.press("✓ Оголошення будинку");
   const published = (await dispatch("public/works?buildingId=1")).items.find(
@@ -253,8 +279,19 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
   assert.match(await tech.callback("work:2"), /Недостатньо прав/);
   await tech.say("/works");
   await tech.press(`Р-${work.id}`);
-  await tech.press("Заявки мешканців");
+  assert.match(await tech.press("Заявки мешканців"), /Завтра після 12/);
   assert.match(await tech.press("Наступна ›"), /Ліфт/);
+  assert.match(tech.last.message.text, /@test_alice/);
+  await tech.press("Запитати через бота");
+  await tech.say("На якому поверсі чекатимете?");
+  const asked = await bot.flush();
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0]!.chat.id, 920000001);
+  assert.match(asked[0]!.text, /Майстер уточнює/);
+  await alice.callback("request:" + first);
+  await alice.press("Відповісти");
+  await alice.say("На другому");
+  assert.match(await tech.callback("work:" + work.id + ":requests:1"), /На другому/);
   await tech.press("До роботи Р-" + work.id);
   await dispatch(path, { technicianId: 3 }, 200, "PATCH");
   const removed = await bot.flush();
@@ -265,6 +302,7 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
   );
   assert.match(await tech.press("Почати роботу"), /Недостатньо прав/);
   assert.match(await tech.callback("work:" + work.id + ":requests:0"), /Недостатньо прав/);
+  await master(qa, { question: "Після перепризначення" }, 403);
   assert.equal((await dispatch(path)).status, "scheduled");
   await dispatch(path, { technicianId: 2 }, 200, "PATCH");
   await tech.say("/works");
@@ -325,6 +363,48 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
   assert.match(closed, /подайте нову заявку/);
   assert.ok(!closed.includes(kyiv.format(new Date(newTime))));
   assert.equal((await bot.flush()).length, 0);
+  for (const id of [first, second]) {
+    const closed = await dispatch("requests/" + id);
+    assert.equal(closed.clarification, null);
+    assert.equal(closed.telegram, null);
+    assert.equal(closed.contact, null);
+  }
+  await dispatch(qa, { question: "Після завершення" }, 409);
+  await alice.say("Сповіщення");
+  await alice.press("○ Оголошення будинку");
+  const whole = await dispatch(
+    "works",
+    { buildingId: 1, system: "lift", technicianId: 2, scheduledAt: future(36), title },
+    201,
+  );
+  const route = "works/" + whole.id;
+  async function checkHouse(pattern: RegExp) {
+    const messages = (await bot.flush()).filter((m) => m.chat.id === 920000001);
+    assert.equal(messages.length, 1);
+    const text = messages[0]!.text;
+    assert.match(text, pattern);
+    assert.match(text, /Увесь будинок · Ліфт/);
+    assert.ok(text.includes(publicTitle));
+    assert.doesNotMatch(text, /внутрішня|зустріти|380501112233|test_alice|деталь|датчик/);
+    return text;
+  }
+  await dispatch(route, { publicTitle, outage }, 200, "PATCH");
+  assert.match(await checkHouse(/Заплановано виїзд/), /Нове оголошення/);
+  await dispatch(route, { outage: { from: future(25), to: future(27) } }, 200, "PATCH");
+  await checkHouse(/Час відключення змінено/);
+  await dispatch(route, { scheduledAt: future(38) }, 200, "PATCH");
+  await checkHouse(/Час виїзду майстра змінено/);
+  await master(route + "/actions", { type: "start" });
+  await checkHouse(/Майстер розпочав роботу/);
+  await master(route + "/actions", { type: "request_revisit", reason: "Потрібна деталь" });
+  await checkHouse(/Диспетчер уточнює новий час/);
+  await dispatch(route + "/actions", { type: "revisit", scheduledAt: future(55) });
+  assert.doesNotMatch(await checkHouse(/Призначено повторний виїзд/), /Відключення/);
+  await master(route + "/actions", { type: "start" });
+  await master(route + "/actions", { type: "submit", result });
+  await checkHouse(/Завершення ще не підтверджено/);
+  await dispatch(route + "/actions", { type: "complete" });
+  assert.doesNotMatch(await checkHouse(/Диспетчер перевірив результат/), /Виїзд|Відключення/);
   console.log(
     "OK · grammY, відновлення чернетки, двоє мешканців, перепризначення, повторний виїзд і завершення через HTTP.",
   );

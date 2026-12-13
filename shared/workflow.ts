@@ -1,7 +1,7 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/client";
-import { buildings, events, requests, users, works } from "../db/schema";
+import { buildings, events, questions, requests, users, works } from "../db/schema";
 import type { Profile, System } from "./domain";
 import { WorkflowError } from "./errors";
 import { readRequests, staffRequest } from "./requests";
@@ -176,7 +176,7 @@ export function patchWork(actor: Profile, workId: number, input: unknown) {
     if (work.publicTitle !== updated.publicTitle ||
       work.outageFrom?.getTime() !== updated.outageFrom?.getTime() ||
       work.outageTo?.getTime() !== updated.outageTo?.getTime()) {
-      await record(tx, actor, updated, { type: "publish", publication: publication(updated) });
+      await record(tx, actor, updated, { type: "publish", publication: publication(updated) }, work);
     }
     return details(tx, updated);
   });
@@ -188,6 +188,10 @@ export function actOnWork(actor: Profile, workId: number, input: unknown) {
     const work = await lockedWork(tx, workId);
     const status = nextStatus(work, actor, action);
     const changes: Partial<Work> = { status };
+    if (status === "completed") {
+      const closed = await tx.update(requests).set({ contact: null, telegram: null }).where(eq(requests.workId, work.id)).returning({ id: requests.id });
+      await tx.delete(questions).where(inArray(questions.requestId, closed.map(r => r.id)));
+    }
     if (action.type === "submit") changes.result = action.result;
     if (action.type === "request_revisit") changes.revisitReason = action.reason;
     if (action.type === "revisit") {
@@ -205,7 +209,7 @@ export function actOnWork(actor: Profile, workId: number, input: unknown) {
         : action.type === "revisit" || action.type === "request_revisit" ? action.reason ?? work.revisitReason : null,
     });
     if (action.type === "revisit" && work.outageFrom) {
-      await record(tx, actor, updated, { type: "publish", publication: publication(updated) });
+      await record(tx, actor, updated, { type: "publish", publication: publication(updated) }, work);
     }
     return { id: workId, status, result: updated.result, revisitReason: updated.revisitReason };
   });

@@ -138,6 +138,20 @@ export function technicianHandlers(chat: PrivateChat) {
   chat.callbackQuery(/^(works|archive):(\d+)$/, (ctx) =>
     showWorks(ctx, ctx.match[2], ctx.match[1] === "archive"),
   );
+  chat.callbackQuery(/^ask:(\d+):(\d+)$/, async (ctx) => {
+    const work = await workDetails(await technician(ctx), Number(ctx.match[1]));
+    const id = Number(ctx.match[2]);
+    const index = work.requests.findIndex((r) => r.id === id && r.telegram);
+    if (index < 0) throw new WorkflowError("NOT_FOUND");
+    await setInput(ctx, { kind: "ask", id });
+    return card(
+      ctx,
+      "<b>Уточнення до заявки З-" +
+        id +
+        "</b>\nНадішліть одне запитання до 600 символів. Мешканець отримає його в боті.",
+      new InlineKeyboard().text("Скасувати", "work:" + work.id + ":requests:" + index),
+    );
+  });
   chat.callbackQuery(/^work:(\d+):requests:(\d+)$/, async (ctx) => {
     const work = await workDetails(await technician(ctx), Number(ctx.match[1]));
     const position = Math.min(Number(ctx.match[2]), work.requests.length - 1);
@@ -148,6 +162,7 @@ export function technicianHandlers(chat: PrivateChat) {
     if (position > 0) keyboard.text("‹ Попередня", key + ":requests:" + (position - 1));
     if (position < work.requests.length - 1)
       keyboard.text("Наступна ›", key + ":requests:" + (position + 1));
+    const q = request.clarification;
     const labels = await targetLabels(request);
     return card(
       ctx,
@@ -156,9 +171,33 @@ export function technicianHandlers(chat: PrivateChat) {
         [labels.address, labels.entrance].filter(Boolean).join(" · "),
         labels.system,
         "\n" + escapeHtml(request.description),
+        request.telegram &&
+          "\n<b>Для зв’язку</b>\n" +
+            escapeHtml(request.telegram.name) +
+            (request.telegram.username
+              ? " · @" + escapeHtml(request.telegram.username)
+              : " · через бота"),
+        request.contact && escapeHtml(request.contact),
+        q &&
+          "\n<b>Уточнення</b>\n" +
+            escapeHtml(q.question) +
+            "\n" +
+            (q.answer
+              ? "Відповідь · " + escapeHtml(q.answer)
+              : q.failed
+                ? "Не вдалося доставити"
+                : q.due
+                  ? "У черзі на відправлення"
+                  : "Очікуємо на відповідь"),
       ]
         .filter(Boolean)
         .join("\n"),
+      ...(request.telegram?.username
+        ? [new InlineKeyboard().url("Написати в Telegram", "https://t.me/" + request.telegram.username)]
+        : []),
+      ...(request.telegram && (!q || q.answer || q.failed)
+        ? [new InlineKeyboard().text("Запитати через бота", "ask:" + work.id + ":" + request.id)]
+        : []),
       keyboard,
       new InlineKeyboard().text("До роботи Р-" + work.id, key),
     );

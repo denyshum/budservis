@@ -682,3 +682,64 @@ dialog.telegramDialog {
   height: 19px;
   flex: none;
 }
+
+.residentContact {
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--soft);
+  font-size: 14px;
+}
+.residentContact h3,
+.contactLinks,
+.contactLinks a,
+.contactLinks button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.contactLinks {
+  column-gap: 18px;
+}
+.contactLinks a,
+.contactLinks button {
+  min-height: 40px;
+  font-weight: 750;
+  text-decoration: none;
+  color: var(--accent);
+  text-align: left;
+}
+.contactLinks a:hover,
+.contactLinks button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.contactLinks svg {
+  width: 16px;
+  height: 16px;
+}
+.residentContact form {
+  margin: 0;
+  padding: 10px 0 0;
+  border: 0;
+  box-shadow: none;
+}
+.residentContact textarea {
+  width: 100%;
+  min-height: 74px;
+}
+.questionStatus {
+  margin-top: 10px;
+  display: grid;
+  gap: 6px;
+  white-space: pre-wrap;
+}
+.residentContact .actions {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.residentContact .primary {
+  min-height: 42px;
+}

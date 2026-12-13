@@ -50,6 +50,20 @@
       "when": 1797119997896,
       "tag": "0006_remove_equipment",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797121258888,
+      "tag": "0007_request_contact",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797121399487,
+      "tag": "0008_telegram_clarifications",
+      "breakpoints": true
     }
   ]
 }

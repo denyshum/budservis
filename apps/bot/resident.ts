@@ -27,6 +27,7 @@ import {
   requestNumber,
   targetLabels,
   telegramId,
+  houseProgress,
   visit,
   type PrivateChat,
   type PrivateContext,
@@ -99,7 +100,7 @@ async function showNotices(ctx: PrivateContext, page?: string) {
         systemLabels[w.system] +
           " · " +
           (w.entrance === null ? "Увесь будинок" : entranceLabel(w.entrance)),
-        visit(w),
+        houseProgress(w),
         outageLine(w.status, w.outage?.from, w.outage?.to),
       ]
         .filter(Boolean)
@@ -180,6 +181,7 @@ export function residentHandlers(chat: PrivateChat) {
   chat.callbackQuery(/^request:(\d+)(?::(\d+))?$/, async (ctx) => {
     const r = await residentRequest(telegramId(ctx), Number(ctx.match[1]));
     const l = await targetLabels(r);
+    const q = r.clarification;
     return card(
       ctx,
       [
@@ -187,9 +189,15 @@ export function residentHandlers(chat: PrivateChat) {
         "\n" + requestProgress(r),
         "\n" + [l.address, l.entrance].filter(Boolean).join(" · "),
         "\n" + escapeHtml(r.description),
+        r.contact && "\nТелефон · " + escapeHtml(r.contact),
+        q &&
+          "\n<b>Уточнення</b>\n" +
+            escapeHtml(q.question) +
+            (q.answer ? "\nВаша відповідь · " + escapeHtml(q.answer) : ""),
       ]
         .filter(Boolean)
         .join("\n"),
+      ...(q && !q.answer ? [new InlineKeyboard().text("Відповісти", "answer:" + q.id)] : []),
       ...(r.status === "completed" ? [new InlineKeyboard().text("Подати нову заявку", "report")] : []),
       new InlineKeyboard()
         .text("‹ Мої заявки", "requests:" + (ctx.match[2] ?? 0))

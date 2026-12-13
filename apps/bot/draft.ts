@@ -52,6 +52,9 @@ async function review(ctx: PrivateContext, d: Draft) {
   const buttons = new InlineKeyboard();
   if (ready(d)) buttons.text("Подати заявку", prefix + "submit").row();
   else buttons.text("Продовжити", prefix + "next").row();
+  buttons.text(d.contact ? "Змінити телефон" : "Додати телефон", prefix + "phone");
+  if (d.contact) buttons.text("Прибрати телефон", prefix + "clear");
+  buttons.row();
   buttons.text("Будинок", prefix + "building");
   if (d.buildingId) buttons.text("Під’їзд", prefix + "entrance");
   buttons.row().text("Категорія", prefix + "system");
@@ -68,6 +71,7 @@ async function review(ctx: PrivateContext, d: Draft) {
       [labels.address, labels.entrance].filter(Boolean).join(" · "),
       labels.system,
       d.description && "\n" + escapeHtml(d.description),
+      contactInfo(ctx, d),
       ready(d) && "\nПеревірте дані перед поданням.",
     ]
       .filter(Boolean)
@@ -133,11 +137,36 @@ export async function saveDescription(ctx: PrivateContext, id: number, text: str
   return review(ctx, await updateDraft(telegramId(ctx), { description: text }, id));
 }
 
+function contactInfo(ctx: PrivateContext, d: Draft) {
+  const username = ctx.from.username ? " · @" + ctx.from.username : " · через бота";
+  return (
+    "\n<b>Для зв’язку</b>\n" +
+    escapeHtml(ctx.from.first_name + username) +
+    (d.contact ? "\n" + escapeHtml(d.contact) : "") +
+    "\nДиспетчер і призначений майстер побачать ці дані й зможуть написати вам у Telegram. Телефон додавати необов’язково."
+  );
+}
+export async function savePhone(ctx: PrivateContext, id: number, text: string) {
+  let phone = text.replace(/[ ()-]/g, "");
+  if (/^0\d{9}$/.test(phone)) phone = "+38" + phone;
+  if (/^380\d{9}$/.test(phone)) phone = "+" + phone;
+  if (!/^\+[1-9]\d{7,14}$/.test(phone) || (phone.startsWith("+380") && phone.length !== 13)) {
+    await card(
+      ctx,
+      "Перевірте номер і спробуйте ще раз. Введіть 10 цифр, починаючи з 0, або міжнародний номер із «+».",
+      new InlineKeyboard().text("‹ До чернетки", "draft:" + id + ":view"),
+    );
+    return false;
+  }
+  await review(ctx, await updateDraft(telegramId(ctx), { contact: phone }, id));
+  return true;
+}
+
 export function draftHandlers(chat: PrivateChat) {
   chat.hears(menu.report, beginReport);
   chat.callbackQuery("report", beginReport);
   chat.callbackQuery(
-    /^draft:(\d+):(next|view|building|entrance|system|describe|submit|delete|confirm)(?::(page))?(?::([\w]+))?$/,
+    /^draft:(\d+):(next|view|building|entrance|system|describe|phone|clear|submit|delete|confirm)(?::(page))?(?::([\w]+))?$/,
     async (ctx) => {
       const tg = telegramId(ctx);
       const draft = await getDraft(tg, Number(ctx.match[1]));
@@ -172,6 +201,15 @@ export function draftHandlers(chat: PrivateChat) {
         case "system":
           if (!value) return step(ctx, draft, field);
           return step(ctx, await updateDraft(tg, { system: value }, draft.id));
+        case "clear":
+          return review(ctx, await updateDraft(tg, { contact: null }, draft.id));
+        case "phone":
+          await setInput(ctx, { kind: "phone", id: draft.id });
+          return card(
+            ctx,
+            "<b>Ваш номер телефону</b>\nНадішліть його одним повідомленням у форматі 0XX XXX XX XX або +380 XX XXX XX XX.\n\nПеред поданням заявки ви зможете перевірити номер.",
+            new InlineKeyboard().text("‹ Назад", key + "view"),
+          );
         case "delete":
           return card(
             ctx,
@@ -186,7 +224,10 @@ export function draftHandlers(chat: PrivateChat) {
             new InlineKeyboard().text("Нова заявка", "report").text("До меню", "menu"),
           );
         case "submit": {
-          const request = await submitDraft(tg, draft.id);
+          const request = await submitDraft(tg, draft.id, {
+            name: ctx.from.first_name,
+            username: ctx.from.username ?? null,
+          });
           const number = requestNumber(request.id);
           return card(
             ctx,

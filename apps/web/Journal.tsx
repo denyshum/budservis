@@ -206,6 +206,100 @@ function JobInfo({ job }: { job: Job }) {
     </button>
   );
 }
+function ResidentContact({ r }: { r: Ticket }) {
+  const { write, pending } = useDesk();
+  const [asking, setAsking] = useState(false);
+  const [error, report] = useState("");
+  const q = r.clarification;
+  if (!r.telegram) return null;
+  const { name, username } = r.telegram;
+  const canAsk = !q || q.answer || q.failed;
+  return (
+    <section className="residentContact">
+      <h3>
+        <Icon name="telegram" />
+        {name}
+      </h3>
+      <div className="contactLinks">
+        {username && (
+          <a href={"https://t.me/" + username} target="_blank" rel="noopener noreferrer">
+            Написати @{username} <Icon name="up" />
+          </a>
+        )}
+        {r.contact && (
+          <a href={"tel:" + r.contact}>
+            <Icon name="phone" />
+            {r.contact}
+          </a>
+        )}
+        {canAsk && !asking && (
+          <button onClick={() => setAsking(true)}>
+            {username ? "Запитати через бота" : "Написати в Telegram через бота"}
+          </button>
+        )}
+      </div>
+      {q && (
+        <div className="questionStatus" role="status">
+          <p>
+            <b>{q.author === "dispatcher" ? "Диспетчер" : "Майстер"}</b> · {q.question}
+          </p>
+          {q.answer ? (
+            <p>
+              <b>{name}</b> · {q.answer}
+            </p>
+          ) : (
+            <small>
+              {q.failed
+                ? "Не вдалося доставити запитання."
+                : q.due
+                  ? "У черзі на відправлення"
+                  : "Надіслано · очікуємо на відповідь"}
+            </small>
+          )}
+        </div>
+      )}
+      {canAsk && asking && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const question = new FormData(e.currentTarget).get("question");
+            report("");
+            try {
+              await write("requests/" + r.id + "/question", { question });
+              setAsking(false);
+            } catch (err) {
+              report(problem(err));
+            }
+          }}
+        >
+          <label>
+            Запитання до мешканця
+            <textarea
+              required
+              autoFocus
+              name="question"
+              maxLength={600}
+              rows={2}
+              placeholder="Наприклад, коли вам зручно зустріти майстра?"
+            />
+          </label>
+          <small>
+            {q ? "Нове запитання замінить попереднє уточнення. " : ""}Відповідь з’явиться в цій заявці.
+          </small>
+          {error && <p role="alert">{error}</p>}
+          <div className="actions">
+            <button className="primary" disabled={pending}>
+              Надіслати
+            </button>
+            <button type="button" onClick={() => setAsking(false)}>
+              Скасувати
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
 function Details({ r, after }: { r: Ticket; after: () => void }) {
   const { jobs, related, write, pending, close, viewJob, dispatcher } = useDesk();
   const [error, report] = useState("");
@@ -254,6 +348,7 @@ function Details({ r, after }: { r: Ticket; after: () => void }) {
           </>
         )}
 
+        <ResidentContact key={r.id} r={r} />
         {linked ? (
           <div className="success" role="status">
             <h3>

@@ -92,6 +92,7 @@ export const drafts = pgTable("request_drafts", {
   entranceId: integer("entrance_id"),
   system: system(),
   description: text(),
+  contact: text(),
   updatedAt: time("updated_at").notNull().defaultNow(),
 }, t => [
   foreignKey({ columns: [t.buildingId, t.entranceId], foreignColumns: [entrances.buildingId, entrances.id] }),
@@ -102,6 +103,8 @@ export const requests = pgTable("requests", {
   ...location(),
   residentTelegramId: text("resident_telegram_id").notNull(),
   description: text().notNull(),
+  contact: text(),
+  telegram: jsonb().$type<{ name: string; username: string | null }>(),
   createdAt: time("created_at").notNull().defaultNow(),
   workId: integer("work_id"),
 }, t => [
@@ -110,6 +113,17 @@ export const requests = pgTable("requests", {
   index("requests_by_work").on(t.workId),
   index("requests_by_resident").on(t.residentTelegramId, t.createdAt),
 ]);
+
+export const questions = pgTable("request_questions", {
+  id: id(),
+  requestId: integer("request_id").notNull().unique().references(() => requests.id, {onDelete:"cascade"}),
+  author: role().notNull(),
+  question: text().notNull(),
+  answer: text(),
+  due: time("due").defaultNow(),
+  attempts: integer().notNull().default(0),
+  failed: boolean().notNull().default(false),
+});
 
 export const events = pgTable("work_events", {
   id: id(),
@@ -132,7 +146,7 @@ export const events = pgTable("work_events", {
 ]);
 
 export type TelegramInput =
-  | { kind: "draft" | "submit" | "request_revisit"; id: number }
+  | { kind: "draft" | "phone" | "answer" | "ask" | "submit" | "request_revisit"; id: number }
   | { kind: "address"; callback: string; back: string };
 
 export const telegramChats = pgTable("telegram_chats", {

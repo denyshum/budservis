@@ -2,7 +2,8 @@ import { Bot, InlineKeyboard } from "grammy";
 import { WorkflowError, getDraft, residentLocation } from "../../shared/workflow";
 import { findTechnician } from "../../shared/staff";
 import { note } from "../../shared/validation";
-import { beginReport, saveDescription } from "./draft";
+import { beginReport, saveDescription, savePhone } from "./draft";
+import { clarificationHandlers, saveClarification } from "./clarifications";
 import { residentHandlers } from "./resident";
 import { technicianHandlers, workNote, showWorks } from "./technician";
 import {
@@ -73,7 +74,11 @@ export function createBot(token: string) {
         if (!parsed.success) return ctx.reply("Надішліть від 1 до 2000 символів або /cancel.");
         if (input.kind === "address")
           return chooseBuilding(ctx, input.callback, undefined, input.back, parsed.data);
-        if (input.kind === "draft") await saveDescription(ctx, input.id, parsed.data);
+        if (input.kind === "answer" || input.kind === "ask") {
+          if (!(await saveClarification(ctx, input.kind, input.id, parsed.data))) return;
+        } else if (input.kind === "phone") {
+          if (!(await savePhone(ctx, input.id, parsed.data))) return;
+        } else if (input.kind === "draft") await saveDescription(ctx, input.id, parsed.data);
         else await workNote(ctx, input.id, input.kind, parsed.data);
         await setInput(ctx, null);
         return;
@@ -95,6 +100,7 @@ export function createBot(token: string) {
   chat.command("report", beginReport);
   chat.callbackQuery("menu", dashboard);
   technicianHandlers(chat);
+  clarificationHandlers(chat);
   residentHandlers(chat);
   chat.on("message", (ctx) =>
     ctx.reply("Виберіть дію в меню. Для опису проблеми натисніть «Повідомити про проблему».", {

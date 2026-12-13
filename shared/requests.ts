@@ -1,15 +1,17 @@
 import { and, desc, eq, getTableColumns, isNull, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/client";
-import { buildings, drafts, entrances, requests, residentLocations, works } from "../db/schema";
+import { buildings, drafts, entrances, questions, requests, residentLocations, works } from "../db/schema";
 import type { Profile } from "./domain";
 import { WorkflowError } from "./errors";
 import { dispatcher, found, id, note, parse, resolveEntrance, target, type Tx } from "./validation";
 
 const telegram = z.string().regex(/^[1-9]\d{0,18}$/);
 const locationInput = z.strictObject({ buildingId: id, entranceId: id.nullable() });
+const contact = z.string().regex(/^\+[1-9]\d{7,14}$/).nullable();
+const identity = z.object({name: z.string().trim().min(1).max(256), username: z.string().regex(/^[A-Za-z0-9_]{1,32}$/).nullable()});
 const draftInput = z.strictObject({
-  ...target, buildingId: id.nullable(), system: target.system.nullable(), description: note.nullable(),
+  ...target, buildingId: id.nullable(), system: target.system.nullable(), description: note.nullable(), contact,
 }).partial();
 const { residentTelegramId: owner, ...draftFields } = getTableColumns(drafts);
 const { residentTelegramId: sender, ...requestFields } = getTableColumns(requests);
@@ -86,22 +88,24 @@ export async function deleteDraft(tg: string, draftId?: number) {
   found(draft);
 }
 
-export function submitDraft(tg: string, draftId?: number) {
+export function submitDraft(tg: string, draftId?: number, profile?: z.infer<typeof identity>) {
   return db.transaction(async tx => {
     const draft = await lockedDraft(tx, tg, draftId);
-    const fields = parse(z.object({ ...target, description: note }), draft);
+    const fields = parse(z.object({ ...target, description: note, contact }), draft);
     const entranceId = await resolveEntrance(tx, fields);
     const [request] = await tx.insert(requests)
-      .values({ ...fields, entranceId, residentTelegramId: tg }).returning(requestFields);
+      .values({ ...fields, entranceId, residentTelegramId: tg, telegram: profile && parse(identity, profile) }).returning(requestFields);
     await tx.delete(drafts).where(eq(drafts.id, draft.id));
-    return { ...found(request), status: "submitted" as const, scheduledAt: null };
+    return { ...found(request), clarification: null, status: "submitted" as const, scheduledAt: null };
   });
 }
 
 export async function readRequests(where?: SQL, connection: typeof db | Tx = db) {
   const rows = await connection.select({
     ...requestFields, status: works.status, scheduledAt: works.scheduledAt,
+    clarification: { id: questions.id, author: questions.author, question: questions.question, answer: questions.answer, failed: questions.failed, due: questions.due },
   }).from(requests)
+    .leftJoin(questions, eq(questions.requestId, requests.id))
     .leftJoin(works, eq(works.id, requests.workId)).where(where)
     .orderBy(desc(requests.createdAt), desc(requests.id));
   return rows.map(row => ({

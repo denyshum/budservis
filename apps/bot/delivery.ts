@@ -1,5 +1,5 @@
 import { GrammyError, InlineKeyboard, type Api } from "grammy";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, lt, desc } from "drizzle-orm";
 import { db } from "../../db/client";
 import {
   telegramQueue,
@@ -10,11 +10,13 @@ import {
   requests,
   entrances,
 } from "../../db/schema";
+import { deliverQuestion } from "./clarifications";
 import { findTechnician } from "../../shared/staff";
 import { residentLocation } from "../../shared/requests";
 import { systemLabels } from "../../shared/domain";
 import {
   escapeHtml,
+  houseProgress,
   visit,
   outageLine,
   entranceLabel,
@@ -25,11 +27,35 @@ import {
 
 type Job = typeof telegramQueue.$inferSelect;
 
+async function announcementChange(event: typeof events.$inferSelect) {
+  const [previous] = await db
+    .select({ publication: events.publication })
+    .from(events)
+    .where(and(eq(events.workId, event.workId), eq(events.type, "publish"), lt(events.id, event.id)))
+    .orderBy(desc(events.id))
+    .limit(1);
+  const before = previous?.publication;
+  const after = event.publication;
+  if (!before?.publicTitle) return "Нове оголошення про роботи";
+  if (before.outage && !after?.outage) return "З оголошення прибрали час відключення";
+  if (!before.outage && after?.outage) return "Додано час відключення";
+  if (before.outage?.from !== after?.outage?.from || before.outage?.to !== after?.outage?.to)
+    return "Час відключення змінено";
+  return "Оновлено опис робіт";
+}
+
 async function notification(job: Job) {
   const [item] = await db
-    .select({ work: works, address: buildings.address, chat: telegramChats, event: events })
+    .select({
+      work: works,
+      address: buildings.address,
+      entrance: entrances.number,
+      chat: telegramChats,
+      event: events,
+    })
     .from(works)
     .innerJoin(buildings, eq(works.buildingId, buildings.id))
+    .leftJoin(entrances, eq(entrances.id, works.entranceId))
     .innerJoin(events, eq(events.id, job.eventId))
     .innerJoin(telegramChats, eq(telegramChats.chatId, job.chatId))
     .where(eq(works.id, job.workId));
@@ -55,6 +81,14 @@ async function notification(job: Job) {
         .orderBy(requests.id);
       if (!own.length) return;
       const lines = [requestProgress(work, event.type), "📍 " + escapeHtml(address)];
+      if (work.entranceId === null) {
+        lines.push(
+          "Роботи охоплюють увесь будинок." +
+            (work.publicTitle ? "\n" + escapeHtml(work.publicTitle) : ""),
+        );
+        const outage = work.publicTitle && outageLine(work.status, work.outageFrom, work.outageTo);
+        if (outage) lines.push(outage);
+      }
       for (const r of own.slice(0, 3)) {
         const name = [
           "Заявка " + requestNumber(r.id),
@@ -111,16 +145,26 @@ async function notification(job: Job) {
         (location.entranceId && work.entranceId && location.entranceId !== work.entranceId)
       )
         return;
-      heading = "🏠 Роботи у вашому будинку";
-      detail = [
-        escapeHtml(work.publicTitle),
-        info,
+      const scope = item.entrance === null ? "Увесь будинок" : entranceLabel(item.entrance);
+      const lines = [
+        houseProgress(work, event.type),
+        "<b>" +
+          escapeHtml(work.publicTitle) +
+          "</b>\n📍 " +
+          escapeHtml(address) +
+          "\n" +
+          scope +
+          " · " +
+          systemLabels[work.system],
         outageLine(work.status, work.outageFrom, work.outageTo),
-      ]
-        .filter(Boolean)
-        .join("\n");
-      keyboard.text("Роботи в будинку", "notices:0");
-      break;
+      ];
+      if (event.type === "publish") lines.unshift("🏠 <b>" + (await announcementChange(event)) + "</b>");
+      if (work.status === "completed") {
+        lines.push("Якщо проблема залишилася, повідомте нам про це.");
+        keyboard.text("Повідомити про проблему", "report").row();
+      }
+      keyboard.text("Усі роботи в будинку", "notices:0");
+      return { text: lines.filter(Boolean).join("\n\n"), keyboard };
     }
   }
   return { text: "<b>" + heading + "</b>\n" + escapeHtml(address) + "\n\n" + detail, keyboard };
@@ -138,7 +182,7 @@ export async function deliverNext(api: Api) {
       sql`id = (select id from telegram_queue where due <= now() order by due,id for update skip locked limit 1)`,
     )
     .returning();
-  if (!job) return false;
+  if (!job) return deliverQuestion(api);
   const current = and(eq(telegramQueue.id, job.id), eq(telegramQueue.eventId, job.eventId));
   try {
     const message = await notification(job);
