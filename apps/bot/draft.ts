@@ -147,7 +147,7 @@ async function reportStep(ctx: PrivateContext, d: Draft) {
             ". Дані побачать диспетчер і призначений майстер.",
         ].join("\n"),
         new InlineKeyboard()
-          .text("Подати заявку", key + "submit")
+          .text("Подати заявку", key + "submit:" + d.updatedAt.getTime())
           .row()
           .text("Змінити дані", key + "edit")
           .row()
@@ -213,6 +213,7 @@ export function draftHandlers(chat: PrivateChat) {
         "Чернетка вже недоступна. Відкрийте «Мої заявки» або почніть нову.",
       );
     const key = keyFor(d.id);
+    const updatedAt = d.updatedAt.getTime();
     const editing = resume(d) === "review";
     const back = editing ? "edit" : "address";
     switch (action) {
@@ -295,21 +296,22 @@ export function draftHandlers(chat: PrivateChat) {
         return card(
           ctx,
           "<b>Видалити чернетку?</b>\nВведені дані буде втрачено.",
-          new InlineKeyboard().text("Так, видалити", key + "confirm").text("Скасувати", key + "view"),
+          new InlineKeyboard().text("Так, видалити", key + "confirm:" + updatedAt).text("Скасувати", key + "view"),
         );
       case "confirm":
-        await deleteDraft(tg, d.id);
+        if (Number(arg) !== updatedAt) return reportStep(ctx, d);
+        await deleteDraft(tg, d.id, updatedAt);
         return card(
           ctx,
           "Чернетку видалено.",
           new InlineKeyboard().text("Нова заявка", "report").text("До меню", "menu"),
         );
       case "submit": {
-        if (!editing) return reportStep(ctx, d);
+        if (!editing || Number(arg) !== updatedAt) return reportStep(ctx, d);
         const request = await submitDraft(tg, d.id, {
           name: ctx.from.first_name,
           username: ctx.from.username ?? null,
-        });
+        }, updatedAt);
         const number = requestNumber(request.id);
         return card(
           ctx,

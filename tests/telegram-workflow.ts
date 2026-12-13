@@ -169,6 +169,11 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
   const confirm = alice.last.markup as InlineKeyboardMarkup;
   const [deleteButton] = confirm.inline_keyboard.flat();
   assert.ok(deleteButton && "callback_data" in deleteButton);
+  await alice.press("Скасувати");
+  await alice.press("Так, усе правильно");
+  assert.match(await alice.callback(deleteButton.callback_data), /Крок 2 з 5/);
+  await alice.say("Мої заявки");
+  await alice.press("Видалити чернетку");
   assert.match(await alice.press("Так, видалити"), /Чернетку видалено/);
   await alice.say("Повідомити про проблему");
   assert.match(await alice.callback(deleteButton.callback_data), /Чернетка вже недоступна/);
@@ -198,6 +203,9 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
       await resident.press("Так, додати номер");
       assert.match(await resident.say("123"), /Перевірте номер/);
       assert.match(await resident.say("050 111 22 33"), /Крок 5 з 5/);
+      const oldReview = resident.last.markup as InlineKeyboardMarkup;
+      const [oldSubmit] = oldReview.inline_keyboard.flat();
+      assert.ok(oldSubmit && "callback_data" in oldSubmit);
       await resident.press("Змінити дані");
       assert.match(await resident.press("Прибрати телефон"), /у Telegram за @test_alice або через бота/);
       await resident.press("Змінити дані");
@@ -206,6 +214,7 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
       await resident.press("Змінити дані");
       await resident.press("Редагувати опис");
       assert.match(await resident.say("Ліфт зупинився між поверхами", resident.last), /між поверхами/);
+      assert.match(await resident.callback(oldSubmit.callback_data), /Крок 5 з 5[\s\S]*між поверхами/);
     } else {
       assert.match(contact, /через бота/);
       assert.doesNotMatch(contact, /@|нікнейм/);

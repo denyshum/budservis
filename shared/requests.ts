@@ -67,10 +67,14 @@ export async function getDraft(tg: string, draftId?: number) {
   return draft ?? null;
 }
 
-async function lockedDraft(tx: Tx, tg: string, draftId?: number) {
-  const [draft] = await tx.select(draftFields).from(drafts)
+async function lockedDraft(tx: Tx, tg: string, draftId?: number, expectedUpdatedAt?: number) {
+  const [row] = await tx.select(draftFields).from(drafts)
     .where(draftOwner(tg, draftId)).for("update");
-  return found(draft);
+  const draft = found(row);
+  if (expectedUpdatedAt !== undefined && +draft.updatedAt !== expectedUpdatedAt) {
+    throw new WorkflowError("INVALID_TRANSITION", "Чернетку вже оновлено. Перевірте актуальні дані в «Моїх заявках».");
+  }
+  return draft;
 }
 
 export async function updateDraft(tg: string, input: unknown, draftId?: number) {
@@ -78,20 +82,23 @@ export async function updateDraft(tg: string, input: unknown, draftId?: number) 
   return db.transaction(async tx => {
     const draft = await lockedDraft(tx, tg, draftId);
     const entranceId = await resolveEntrance(tx, { ...draft, ...patch });
-    const [updated] = await tx.update(drafts).set({ ...patch, entranceId, updatedAt: new Date() })
+    const updatedAt = new Date(Math.max(Date.now(), +draft.updatedAt + 1));
+    const [updated] = await tx.update(drafts).set({ ...patch, entranceId, updatedAt })
       .where(eq(drafts.id, draft.id)).returning(draftFields);
     return found(updated);
   });
 }
 
-export async function deleteDraft(tg: string, draftId?: number) {
-  const [draft] = await db.delete(drafts).where(draftOwner(tg, draftId)).returning({ id: drafts.id });
-  found(draft);
+export function deleteDraft(tg: string, draftId?: number, expectedUpdatedAt?: number) {
+  return db.transaction(async tx => {
+    const draft = await lockedDraft(tx, tg, draftId, expectedUpdatedAt);
+    await tx.delete(drafts).where(eq(drafts.id, draft.id));
+  });
 }
 
-export function submitDraft(tg: string, draftId?: number, profile?: z.infer<typeof identity>) {
+export function submitDraft(tg: string, draftId?: number, profile?: z.infer<typeof identity>, expectedUpdatedAt?: number) {
   return db.transaction(async tx => {
-    const draft = await lockedDraft(tx, tg, draftId);
+    const draft = await lockedDraft(tx, tg, draftId, expectedUpdatedAt);
     const fields = parse(z.object({ ...target, description: note, contact }), draft);
     const entranceId = await resolveEntrance(tx, fields);
     const [request] = await tx.insert(requests)
