@@ -1,8 +1,9 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../../db/client";
 import { users, buildings, entrances, works, requests } from "../../db/schema";
 import { readRequests } from "../../shared/requests";
+import { workRevision } from "../../shared/workflow";
 import { systems, type Profile } from "../../shared/domain";
 import { WorkflowError } from "../../shared/errors";
 import { dispatcher, parse, found } from "../../shared/validation";
@@ -80,7 +81,7 @@ export function workspace(actor: Profile) {
         )[0],
       );
       const jobs = await tx
-        .select()
+        .select({ ...getTableColumns(works), revision: workRevision })
         .from(works)
         .where(staff ? undefined : eq(works.technicianId, actor.id))
         .orderBy(works.scheduledAt, works.id);

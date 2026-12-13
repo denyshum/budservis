@@ -1,17 +1,23 @@
 import "dotenv/config";
+import { Api } from "grammy";
 import { createBot } from "./bot";
 import { startDelivery } from "./delivery";
+import { pool } from "../../db/client";
 
 const token = process.env.BOT_TOKEN?.trim();
 if (token) {
   const bot = createBot(token);
-  process.once("SIGINT", () => void bot.stop());
-  process.once("SIGTERM", () => void bot.stop());
-  let stop: (() => void) | undefined;
+  const halt = () => void bot.stop().catch(() => {
+    console.error("Не вдалося підтвердити останнє оновлення Telegram.");
+    process.exitCode = 1;
+  });
+  process.once("SIGINT", halt);
+  process.once("SIGTERM", halt);
+  let stop: (() => Promise<void>) | undefined;
   try {
     await bot.start({
       onStart: () => {
-        stop = startDelivery(bot.api);
+        stop = startDelivery(new Api(token, { timeoutSeconds: 30 }));
         void bot.api
           .setMyCommands(
             [
@@ -32,8 +38,10 @@ if (token) {
     console.error("Не вдалося запустити Telegram. Перевірте підключення й токен.");
     process.exitCode = 1;
   } finally {
-    stop?.();
+    await stop?.();
+    await pool.end();
   }
 } else {
-  console.log("Для запуску бота вкажіть BOT_TOKEN у .env.");
+  console.error("Для запуску бота вкажіть BOT_TOKEN.");
+  process.exitCode = 1;
 }

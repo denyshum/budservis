@@ -55,6 +55,7 @@ export const residentLocations = pgTable("resident_locations", {
   entranceId: integer("entrance_id"),
 }, t => [
   foreignKey({ columns: [t.buildingId, t.entranceId], foreignColumns: [entrances.buildingId, entrances.id] }),
+  index("resident_locations_by_building").on(t.buildingId, t.entranceId),
 ]);
 
 const location = () => ({
@@ -128,7 +129,7 @@ export const questions = pgTable("request_questions", {
   due: time("due").defaultNow(),
   attempts: integer().notNull().default(0),
   failed: boolean().notNull().default(false),
-});
+}, t => [index("request_questions_due").on(t.due, t.id).where(sql`${t.due} is not null`)]);
 
 export const events = pgTable("work_events", {
   id: id(),
@@ -151,7 +152,8 @@ export const events = pgTable("work_events", {
 ]);
 
 export type TelegramInput =
-  | { kind: "draft" | "phone" | "answer" | "ask" | "submit" | "request_revisit"; id: number }
+  | { kind: "draft" | "phone" | "answer" | "ask"; id: number }
+  | { kind: "submit" | "request_revisit"; id: number; revision: number }
   | { kind: "address"; callback: string; back: string };
 
 export const telegramChats = pgTable("telegram_chats", {

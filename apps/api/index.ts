@@ -1,9 +1,8 @@
 import express, { type ErrorRequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../../db/client";
-import { users } from "../../db/schema";
 import { parse, pathId } from "../../shared/validation";
 import {
   actOnWork, buildingEntrances, createWork, linkRequests, listBuildings, patchWork, similarWorks,
@@ -19,6 +18,8 @@ import { subscribe } from "./updates";
 import { workspace, createTechnician, editTechnician } from "./cabinet";
 export const app = express();
 app.disable("x-powered-by");
+const proxies = process.env.TRUST_PROXY?.trim();
+if (proxies) app.set("trust proxy", proxies);
 app.use((_req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
@@ -33,7 +34,7 @@ app.use(express.json({ limit: "16kb" }));
 
 app.get("/api/health", async (_req, res) => {
   try {
-    await db.execute(sql`select 1 from buildings limit 1`);
+    await db.execute(sql`select 1 from request_questions, telegram_queue limit 0`);
     res.json({ status: "ok" });
   } catch {
     fail(res, 503, "DB_UNAVAILABLE", "Перевірте підключення та міграції.");
@@ -62,8 +63,6 @@ app.get("/api/works", authenticate, async (_req, res) => {
 app.post("/api/auth/telegram-code", authenticate, async (_req, res) => {
   const user: Profile = res.locals.user;
   if (user.role !== "technician") return fail(res, 403, "FORBIDDEN", "Лише для майстрів.");
-  const [account] = await db.select({ telegramId: users.telegramId }).from(users).where(eq(users.id, user.id));
-  if (account?.telegramId) return fail(res, 409, "ALREADY_LINKED", "Telegram уже прив’язано.");
   res.status(201).json(await issueLinkCode(user.id));
 });
 
@@ -121,6 +120,10 @@ const onError: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof WorkflowError) return fail(res, err.status, err.code, err.message);
   if (err.status === 400) return fail(res, 400, "INVALID_INPUT", "Некоректний JSON.");
   if (err.status === 413) return fail(res, 413, "BODY_TOO_LARGE", "Завеликий запит.");
+  const code = (err.cause ?? err).code;
+  if (typeof code === "string" && /^(08\d{3}|57P0[123]|ECONN\w+|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH)$/.test(code)) {
+    return fail(res, 503, "DB_UNAVAILABLE", "Сервіс тимчасово недоступний. Спробуйте пізніше.");
+  }
   console.error("Помилка API", err.name, err.cause?.code);
   fail(res, 500, "INTERNAL_ERROR", "Внутрішня помилка сервера.");
 };

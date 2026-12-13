@@ -90,7 +90,8 @@ export function createBot(token: string) {
         } else if (input.kind === "phone") {
           if (!(await savePhone(ctx, input.id, parsed.data))) return;
         } else if (input.kind === "draft") await saveDescription(ctx, input.id, parsed.data);
-        else await workNote(ctx, input.id, input.kind, parsed.data);
+        else if (input.kind === "submit" || input.kind === "request_revisit")
+          await workNote(ctx, input.id, input.kind, input.revision, parsed.data);
         await setInput(ctx, null);
         return;
       }

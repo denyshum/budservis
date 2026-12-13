@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/client";
 import { buildings, events, questions, requests, users, works } from "../db/schema";
@@ -19,20 +19,32 @@ type Work = typeof works.$inferSelect;
 const title = z.string().trim().min(1).max(200);
 const instant = z.iso.datetime({ offset: true }).transform(value => new Date(value)).pipe(z.date());
 const ids = z.array(id).refine(values => new Set(values).size === values.length);
+const version = { expectedRevision: z.int().min(0).max(2147483647).optional() };
 const newWork = z.strictObject({
   ...target, title, technicianId: id, scheduledAt: instant, requestIds: ids.default([]),
 });
 const change = z.strictObject({
+  ...version,
   technicianId: id.optional(), scheduledAt: instant.optional(), publicTitle: title.nullish(),
   outage: z.strictObject({ from: instant, to: instant }).refine(v => v.to > v.from).nullish(),
-}).refine(value => Object.keys(value).length > 0);
+}).refine(({ expectedRevision, ...value }) => Object.keys(value).length > 0);
 const actions = z.discriminatedUnion("type", [
-  z.strictObject({ type: z.literal("start") }),
-  z.strictObject({ type: z.literal("submit"), result: note }),
-  z.strictObject({ type: z.literal("request_revisit"), reason: note }),
-  z.strictObject({ type: z.literal("revisit"), scheduledAt: instant, reason: note.optional() }),
-  z.strictObject({ type: z.literal("complete") }),
+  z.strictObject({ ...version, type: z.literal("start") }),
+  z.strictObject({ ...version, type: z.literal("submit"), result: note }),
+  z.strictObject({ ...version, type: z.literal("request_revisit"), reason: note }),
+  z.strictObject({ ...version, type: z.literal("revisit"), scheduledAt: instant, reason: note.optional() }),
+  z.strictObject({ ...version, type: z.literal("complete") }),
 ]);
+
+export const workRevision = sql<number>`coalesce((select max(id) from work_events where work_id = works.id), 0)`;
+
+async function checkRevision(tx: Tx, work: Work, expected: number | undefined) {
+  if (expected === undefined) return;
+  const [row] = await tx.select({ revision: workRevision }).from(works).where(eq(works.id, work.id));
+  if (row?.revision !== expected) {
+    throw new WorkflowError("INVALID_TRANSITION", "Роботу вже оновлено. Відкрийте її актуальну картку та повторіть дію.");
+  }
+}
 
 export function technicians(user: Profile) {
   dispatcher(user);
@@ -132,13 +144,14 @@ function publication(work: Work) {
 }
 
 async function details(tx: Tx, work: Work) {
-  const { outageFrom, outageTo, ...fields } = work;
+  const { outageFrom: _from, outageTo: _to, ...fields } = work;
   const [building] = await tx.select().from(buildings).where(eq(buildings.id, work.buildingId));
   const [tech] = await tx.select({ name: users.name }).from(users).where(eq(users.id, work.technicianId));
+  const timeline = await tx.select().from(events).where(eq(events.workId, work.id)).orderBy(events.id);
   return {
     ...fields, ...publication(work), address: found(building).address, technician: found(tech).name,
     requests: await readRequests(eq(requests.workId, work.id), tx),
-    events: await tx.select().from(events).where(eq(events.workId, work.id)).orderBy(events.id),
+    events: timeline, revision: timeline.at(-1)?.id ?? 0,
   };
 }
 
@@ -156,6 +169,7 @@ export function patchWork(actor: Profile, workId: number, input: unknown) {
   const patch = parse(change, input);
   return db.transaction(async tx => {
     const work = await lockedWork(tx, workId);
+    await checkRevision(tx, work, patch.expectedRevision);
     if (patch.technicianId || patch.scheduledAt) {
       if (work.status !== "scheduled") throw new WorkflowError("INVALID_TRANSITION");
       const replacement = patch.technicianId === work.technicianId ? undefined : patch.technicianId;
@@ -187,6 +201,7 @@ export function actOnWork(actor: Profile, workId: number, input: unknown) {
   return db.transaction(async tx => {
     const work = await lockedWork(tx, workId);
     const status = nextStatus(work, actor, action);
+    await checkRevision(tx, work, action.expectedRevision);
     const changes: Partial<Work> = { status };
     if (status === "completed") {
       const closed = await tx.update(requests).set({ contact: null, telegram: null }).where(eq(requests.workId, work.id)).returning({ id: requests.id });

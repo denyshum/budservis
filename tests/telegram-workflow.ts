@@ -364,6 +364,7 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
   await dispatch(path, { technicianId: 2 }, 200, "PATCH");
   await tech.say("/works");
   await tech.press(`Р-${work.id}`);
+  const firstVisitRevision = (await dispatch(path)).revision;
   assert.match(await tech.press("Почати роботу"), /У роботі/);
   await tech.press("Потрібен повторний виїзд");
   assert.match(await tech.say("Потрібна деталь", tech.last), /Потрібна деталь/);
@@ -381,6 +382,8 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
   assert.equal(rescheduled.length, 3);
   assert.ok(rescheduled.every((m) => m.text.includes(kyiv.format(new Date(newTime)))));
   assert.ok((await bob.say("Мої заявки")).includes(kyiv.format(new Date(newTime))));
+  assert.match(await tech.callback(`work:${work.id}:start:${firstVisitRevision}`), /Виїзд майстра/);
+  assert.equal((await dispatch(path)).status, "scheduled");
   await tech.say("Мої роботи");
   await tech.press(`Р-${work.id}`);
   await tech.press("Почати роботу");
@@ -469,6 +472,12 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
   await checkHouse(/Завершення ще не підтверджено/);
   await dispatch(route + "/actions", { type: "complete" });
   assert.doesNotMatch(await checkHouse(/Диспетчер перевірив результат/), /Виїзд|Відключення/);
+  await dispatch(route, { publicTitle: null }, 200, "PATCH");
+  bot.restart();
+  const withdrawn = (await bot.flush()).filter((m) => m.chat.id === 920000001);
+  assert.equal(withdrawn.length, 1);
+  assert.match(withdrawn[0]!.text, /Оголошення знято з публікації/);
+  assert.ok(!withdrawn[0]!.text.includes(title));
   const extraIds: number[] = [];
   for (const description of ["Немає світла", "Не працює лампа"]) {
     await bob.say("Повідомити про проблему");

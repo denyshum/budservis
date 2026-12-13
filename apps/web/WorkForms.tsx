@@ -18,7 +18,7 @@ export function Editor({
   cancel: () => void;
 }) {
   const { homes, entries, people, write, pending } = useDesk();
-  const edit = base && "stage" in base ? base : null;
+  const [edit] = useState(base && "stage" in base ? base : null);
   const ticket = base && "detail" in base ? base : null;
   const [home, setHome] = useState(base?.home ?? initialHome ?? homes[0]?.id);
   const [entrance, pick] = useState(base?.entranceId ?? 0);
@@ -48,7 +48,7 @@ export function Editor({
               ...(technicianId !== edit.technicianId && { technicianId }),
             };
             if (!Object.keys(patch).length) return report("Виберіть іншого майстра або змініть час.");
-            await write("works/" + edit.id, patch, "PATCH");
+            await write("works/" + edit.id, { ...patch, expectedRevision: edit.revision }, "PATCH");
             submit(edit.id);
           } else {
             if (!get("title")) return report("Укажіть назву роботи.");
@@ -189,16 +189,20 @@ export function WorkActions({ job }: { job: Job }) {
   const [error, report] = useState("");
   const [success, notify] = useState("");
   const [showTime, toggle] = useState(!!job.outageFrom);
+  const [openedRevision, remember] = useState(job.revision);
   const state = job.status;
   const path = "works/" + job.id;
   function reset(next: Mode = "idle") {
     report("");
     notify("");
     set(next);
+    remember(job.revision);
   }
   async function send(type: string, extra: Record<string, unknown> = {}) {
     try {
-      await write(path + "/actions", { type, ...extra });
+      await write(path + "/actions", {
+        type, ...extra, expectedRevision: mode === "idle" ? job.revision : openedRevision,
+      });
       reset();
       notify(
         type === "complete"
@@ -316,6 +320,7 @@ export function WorkActions({ job }: { job: Job }) {
               await write(
                 path,
                 {
+                  expectedRevision: openedRevision,
                   publicTitle: hide ? null : publicTitle,
                   outage:
                     !hide && showTime
@@ -448,7 +453,7 @@ const labels = {
 };
 export function History({ job }: { job: Job }) {
   const [open, set] = useState(false),
-    [events, load] = useState<HistoryEvent[]>([]),
+    [events, load] = useState<HistoryEvent[]>(),
     [error, report] = useState("");
   const { people } = useDesk();
   useEffect(() => {
@@ -466,22 +471,28 @@ export function History({ job }: { job: Job }) {
     return () => {
       live = false;
     };
-  }, [open, job.id, job.status, job.technicianId, job.scheduledAt, job.publicTitle]);
+  }, [open, job.id, job.revision]);
   return (
     <details className="history" onToggle={(e) => set(e.currentTarget.open)}>
       <summary>Історія роботи</summary>
       {error && <p role="alert">{error}</p>}
-      {events.map((e) => (
+      {!events && !error && <p role="status">Завантажуємо історію…</p>}
+      {events?.length === 0 && <p>Історія поки порожня.</p>}
+      {events?.map((e) => (
         <div key={e.id}>
           <strong>{labels[e.type]}</strong> · {displayTime(String(e.createdAt))}
           {e.scheduledAt && (
             <p>
-              {displayTime(String(e.scheduledAt))} ·{" "}
-              {people.find((p) => p.id === e.technicianId)?.name ?? "Майстер №" + e.technicianId}
+              {displayTime(String(e.scheduledAt))}
+              {e.technicianId && " · " + (people.find((p) => p.id === e.technicianId)?.name ?? "Майстер №" + e.technicianId)}
             </p>
           )}
           {e.note && <p>{e.note}</p>}
           {e.requestIds && <p>{e.requestIds.map((id) => "З-" + id).join(", ")}</p>}
+          {e.publication && <p>{e.publication.publicTitle ?? "Оголошення знято з публікації."}</p>}
+          {e.publication?.outage && (
+            <p>{displayTime(e.publication.outage.from)} — {displayTime(e.publication.outage.to)}</p>
+          )}
         </div>
       ))}
     </details>

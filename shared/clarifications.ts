@@ -1,23 +1,30 @@
-import { and, eq, isNull, isNotNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/client";
 import { requests, questions, works } from "../db/schema";
 import type { Profile } from "./domain";
 import { WorkflowError } from "./errors";
-import { found, id, parse } from "./validation";
+import { found, id, parse, type Tx } from "./validation";
 
 const message = z.string().trim().min(1).max(600);
 export async function askResident(user: Profile, requestId: number, input: unknown) {
   const { question } = parse(z.strictObject({ question: message }), input);
   return db.transaction(async (tx) => {
+    const request = parse(id, requestId);
+    if (user.role !== "dispatcher") {
+      // Follow the same lock order as completion: work, request, question.
+      const assigned = await tx.select({ id: works.id }).from(works)
+        .innerJoin(requests, eq(requests.workId, works.id))
+        .where(and(eq(requests.id, request), eq(works.technicianId, user.id)))
+        .for("share", { of: works });
+      if (!assigned.length) throw new WorkflowError("FORBIDDEN");
+    }
     const [row] = await tx
-      .select({ profile: requests.telegram, technician: works.technicianId })
+      .select({ profile: requests.telegram })
       .from(requests)
-      .leftJoin(works, eq(requests.workId, works.id))
-      .where(eq(requests.id, parse(id, requestId)))
-      .for("update", { of: requests });
-    if (!row || (user.role !== "dispatcher" && user.id !== row.technician))
-      throw new WorkflowError("FORBIDDEN");
+      .where(eq(requests.id, request))
+      .for("update");
+    if (!row) throw new WorkflowError("FORBIDDEN");
     if (!row.profile)
       throw new WorkflowError("INVALID_TRANSITION", "Для цієї заявки зв’язок через бота недоступний.");
     const [previous] = await tx
@@ -41,8 +48,8 @@ export async function askResident(user: Profile, requestId: number, input: unkno
   });
 }
 
-export async function residentQuestion(tg: string, questionId: number) {
-  const [row] = await db
+export async function residentQuestion(tg: string, questionId: number, tx?: Tx) {
+  const query = (tx ?? db)
     .select({ question: questions.question, requestId: requests.id })
     .from(questions)
     .innerJoin(requests, eq(requests.id, questions.requestId))
@@ -54,25 +61,19 @@ export async function residentQuestion(tg: string, questionId: number) {
         isNull(questions.answer),
       ),
     );
+  const [row] = await (tx ? query.for("update", { of: requests }) : query);
   return found(row);
 }
 
 export async function replyToStaff(tg: string, questionId: number, text: string) {
   const answer = parse(message, text);
-  const { requestId } = await residentQuestion(tg, questionId);
-  const [row] = await db
-    .update(questions)
-    .set({ answer, due: null, failed: false })
-    .where(
-      and(
-        eq(questions.id, questionId),
-        eq(questions.requestId, requestId),
-        isNull(questions.answer),
-        sql`exists (select 1 from requests r where r.id = ${questions.requestId} and r.telegram is not null)`,
-      ),
-    )
-    .returning({ requestId: questions.requestId });
-  return found(row);
+  return db.transaction(async tx => {
+    await residentQuestion(tg, questionId, tx);
+    const [row] = await tx.update(questions).set({ answer, due: null, failed: false })
+      .where(and(eq(questions.id, questionId), isNull(questions.answer)))
+      .returning({ requestId: questions.requestId });
+    return found(row);
+  });
 }
 
 // The receipt belongs to a particular question, so a late read never clears a newer answer.
@@ -104,7 +105,7 @@ export async function markAnswerRead(user: Profile, requestId: number, questionI
 // A native reply identifies the exact message. Plain text needs one recent, unambiguous question.
 export async function answerTarget(tg: string, replyId?: number) {
   const candidates = await db
-    .select({ id: questions.id, deliveredAt: questions.deliveredAt })
+    .select({ id: questions.id })
     .from(questions)
     .innerJoin(requests, eq(requests.id, questions.requestId))
     .where(
@@ -112,16 +113,11 @@ export async function answerTarget(tg: string, replyId?: number) {
         eq(requests.residentTelegramId, tg),
         isNotNull(requests.telegram),
         isNull(questions.answer),
-        replyId === undefined ? isNotNull(questions.deliveredAt) : eq(questions.messageId, replyId),
+        replyId === undefined ? gt(questions.deliveredAt, new Date(Date.now() - 30 * 60_000))
+          : eq(questions.messageId, replyId),
       ),
     )
     .limit(2);
-  const target = candidates[0];
   if (candidates.length > 1) return "multiple";
-  if (
-    !target ||
-    (!replyId && (!target.deliveredAt || Date.now() - target.deliveredAt.getTime() > 30 * 60000))
-  )
-    return;
-  return target.id;
+  return candidates[0]?.id;
 }

@@ -58,12 +58,12 @@ async function showWork(
   const l = await targetLabels(w);
   const key = "work:" + w.id;
   const keyboard = new InlineKeyboard();
-  if (w.status === "scheduled") keyboard.text("Почати роботу", key + ":start").row();
+  if (w.status === "scheduled") keyboard.text("Почати роботу", key + ":start:" + w.revision).row();
   if (w.status === "in_progress")
     keyboard
-      .text("Передати на перевірку", key + ":submit")
+      .text("Передати на перевірку", key + ":submit:" + w.revision)
       .row()
-      .text("Потрібен повторний виїзд", key + ":request_revisit")
+      .text("Потрібен повторний виїзд", key + ":request_revisit:" + w.revision)
       .row();
   if (w.requests.length)
     keyboard.text("Заявки мешканців · " + w.requests.length, key + ":requests:0").row();
@@ -104,10 +104,13 @@ export async function workNote(
   ctx: PrivateContext,
   id: number,
   kind: "submit" | "request_revisit",
+  revision: number,
   text: string,
 ) {
   const user = await technician(ctx);
-  const action = kind === "submit" ? { type: kind, result: text } : { type: kind, reason: text };
+  if (revision === undefined) throw new WorkflowError("INVALID_TRANSITION", "Відкрийте актуальну картку роботи.");
+  const action = kind === "submit" ? { type: kind, result: text, expectedRevision: revision }
+    : { type: kind, reason: text, expectedRevision: revision };
   await actOnWork(user, id, action);
   return showWork(ctx, await workDetails(user, id));
 }
@@ -227,17 +230,21 @@ export function technicianHandlers(chat: PrivateChat) {
     );
   });
   chat.callbackQuery(
-    /^work:(\d+)(?::(start|submit|request_revisit|works:\d+|archive:\d+))?$/,
+    /^work:(\d+)(?::(?:(start|submit|request_revisit)(?::(\d+))?|(works:\d+|archive:\d+)))?$/,
     async (ctx) => {
       const user = await technician(ctx);
       const id = Number(ctx.match[1]);
       const action = ctx.match[2];
-      if (action === "start") await actOnWork(user, id, { type: "start" });
       const work = await workDetails(user, id);
-      if (action !== "submit" && action !== "request_revisit")
-        return showWork(ctx, work, action === "start" ? undefined : action);
+      if (!action || !ctx.match[3] || Number(ctx.match[3]) !== work.revision)
+        return showWork(ctx, work, ctx.match[4]);
+      if (action === "start") {
+        await actOnWork(user, id, { type: action, expectedRevision: work.revision });
+        return showWork(ctx, await workDetails(user, id));
+      }
+      if (action !== "submit" && action !== "request_revisit") return showWork(ctx, work);
       if (work.status !== "in_progress") throw new WorkflowError("INVALID_TRANSITION");
-      await setInput(ctx, { kind: action, id });
+      await setInput(ctx, { kind: action, id, revision: work.revision });
       const prompt =
         action === "submit"
           ? "Що виконано? Надішліть результат одним повідомленням для перевірки диспетчером."

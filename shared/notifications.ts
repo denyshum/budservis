@@ -15,8 +15,9 @@ export async function queueUpdates(
   const notifyOwners = type !== "publish" && (type !== "schedule" || timeChanged);
   const notifyStaff = type === "schedule" || type === "revisit" || type === "complete";
   // A simultaneous visit change already queued the current public details. Preserve its reason.
-  if (type === "publish" && previous && timeChanged) return;
-  const notifyHouse = type !== "link" && (type !== "schedule" || timeChanged) && !!work.publicTitle;
+  const withdrawn = type === "publish" && !!previous?.publicTitle && !work.publicTitle;
+  if (type === "publish" && previous && timeChanged && !withdrawn) return;
+  const notifyHouse = withdrawn || (type !== "link" && (type !== "schedule" || timeChanged) && !!work.publicTitle);
   const added = type === "link" ? requestIds : null;
   await tx.execute(sql`
     insert into telegram_queue(chat_id, work_id, event_id, topic)

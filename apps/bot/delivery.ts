@@ -140,12 +140,19 @@ async function notification(job: Job) {
     case "house": {
       const location = await residentLocation(job.chatId);
       if (
-        !work.publicTitle ||
         location?.buildingId !== work.buildingId ||
         (location.entranceId && work.entranceId && location.entranceId !== work.entranceId)
       )
         return;
       const scope = item.entrance === null ? "Увесь будинок" : entranceLabel(item.entrance);
+      if (!work.publicTitle) {
+        if (event.type !== "publish" || event.publication?.publicTitle !== null) return;
+        return {
+          text: "🏠 <b>Оголошення знято з публікації</b>\n📍 " + escapeHtml(address)
+            + "\n" + scope + " · " + systemLabels[work.system],
+          keyboard: keyboard.text("Усі роботи в будинку", "notices:0"),
+        };
+      }
       const lines = [
         houseProgress(work, event.type),
         "<b>" +
@@ -211,6 +218,7 @@ export async function deliverNext(api: Api) {
 export function startDelivery(api: Api) {
   let stopped = false;
   let timer: ReturnType<typeof setTimeout>;
+  let active: Promise<void>;
   async function poll() {
     let delay = 2000;
     try {
@@ -219,11 +227,12 @@ export function startDelivery(api: Api) {
       console.error("Черга сповіщень тимчасово недоступна.");
       delay = 5000;
     }
-    if (!stopped) timer = setTimeout(poll, delay);
+    if (!stopped) timer = setTimeout(() => { active = poll(); }, delay);
   }
-  void poll();
-  return () => {
+  active = poll();
+  return async () => {
     stopped = true;
     clearTimeout(timer);
+    await active;
   };
 }

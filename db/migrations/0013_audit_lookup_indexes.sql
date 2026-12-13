@@ -1,0 +1,2 @@
+CREATE INDEX "request_questions_due" ON "request_questions" USING btree ("due","id") WHERE "request_questions"."due" is not null;--> statement-breakpoint
+CREATE INDEX "resident_locations_by_building" ON "resident_locations" USING btree ("building_id","entrance_id");

@@ -129,7 +129,9 @@ async function elevators() {
   await other(path + "/actions", { type: "start" }, 403);
   await dispatch(path, { status: "completed" }, 400, "PATCH");
   await dispatch(path, { publicTitle: "Перевірка", outage: { from: outage.to, to: outage.from } }, 400, "PATCH");
-  await dispatch(path, { publicTitle: "Перевірка", outage }, 200, "PATCH");
+  const { revision } = await dispatch(path);
+  await dispatch(path, { publicTitle: "Перевірка", outage, expectedRevision: revision }, 200, "PATCH");
+  await dispatch(path, { publicTitle: null, expectedRevision: revision }, 409, "PATCH");
   const published = (await dispatch("public/works?buildingId=1")).items.find((w: { id: number }) => w.id === work.id);
   assert.deepEqual(published, {
     id: work.id, entrance: 2, system: "lift", status: "scheduled", title: "Перевірка", scheduledAt, outage,
@@ -138,7 +140,8 @@ async function elevators() {
   assert.equal(detail.requests.length, 2);
   assert.ok(!JSON.stringify(detail).includes("residentTelegramId"));
   await master(path + "/actions", { type: "submit", result: "Передчасно" }, 409);
-  await master(path + "/actions", { type: "start" });
+  await master(path + "/actions", { type: "start", expectedRevision: revision }, 409);
+  await master(path + "/actions", { type: "start", expectedRevision: detail.revision });
   await dispatch(path, { technicianId: 3 }, 409, "PATCH");
   await master(path + "/actions", { type: "submit", result: " " }, 400);
   const review = await master(path + "/actions", { type: "submit", result: "Замінено реле" });

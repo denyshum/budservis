@@ -92,6 +92,13 @@
       "when": 1797155703039,
       "tag": "0012_question_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797158833126,
+      "tag": "0013_audit_lookup_indexes",
+      "breakpoints": true
     }
   ]
 }
