@@ -194,13 +194,12 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
     bot.restart();
     assert.equal(await resident.say("Повідомити про проблему"), contact);
     if (resident === alice) {
-      assert.match(contact, /@test_alice/);
-      assert.doesNotMatch(contact, /через бота/);
+      assert.match(contact, /у Telegram за @test_alice або через бота/);
       await resident.press("Так, додати номер");
       assert.match(await resident.say("123"), /Перевірте номер/);
       assert.match(await resident.say("050 111 22 33"), /Крок 5 з 5/);
       await resident.press("Змінити дані");
-      await resident.press("Прибрати телефон");
+      assert.match(await resident.press("Прибрати телефон"), /у Telegram за @test_alice або через бота/);
       await resident.press("Змінити дані");
       await resident.press("Додати телефон");
       await resident.say("050 111 22 33");
@@ -222,7 +221,11 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
     }
     const submitted = await resident.press("Подати заявку");
     assert.match(submitted, /диспетчер зв’яжеться з вами/);
-    assert.ok(submitted.includes(resident === alice ? "у Telegram за @test_alice" : "через бота"));
+    assert.ok(
+      submitted.includes(
+        resident === alice ? "у Telegram за @test_alice, через бота або телефоном" : "через бота",
+      ),
+    );
     const id = Number(submitted.match(/З-(\d+) подано/)?.[1]);
     assert.ok(id);
     requests.push(id);

@@ -46,8 +46,10 @@ const examples = {
 type Step = NonNullable<Draft["step"]>;
 const keyFor = (id: number) => "draft:" + id + ":";
 const heading = (n: number, label: string) => "Крок " + n + " з 5 · " + label + "\n\n";
-function channel(ctx: PrivateContext) {
-  return ctx.from.username ? "у Telegram за @" + escapeHtml(ctx.from.username) : "через бота";
+function channels(ctx: PrivateContext, phone?: string | null) {
+  const telegram = ctx.from.username ? "у Telegram за @" + escapeHtml(ctx.from.username) : null;
+  if (!phone) return telegram ? telegram + " або через бота" : "через бота";
+  return (telegram ? telegram + ", " : "") + "через бота або телефоном";
 }
 
 function resume(d: Draft): Step {
@@ -113,7 +115,7 @@ async function reportStep(ctx: PrivateContext, d: Draft) {
         ctx,
         heading(4, "Зв’язок") +
           "<b>Бажаєте додати номер телефону?</b>\n\nЯкщо знадобляться уточнення, диспетчер зв’яжеться з вами " +
-          channel(ctx) +
+          channels(ctx) +
           ".",
         new InlineKeyboard()
           .text("Так, додати номер", key + "phone")
@@ -141,9 +143,8 @@ async function reportStep(ctx: PrivateContext, d: Draft) {
           "\n<b>Для зв’язку</b>",
           escapeHtml(ctx.from.first_name) + (d.contact ? " · " + escapeHtml(d.contact) : ""),
           "Диспетчер зв’яжеться з вами " +
-            channel(ctx) +
-            (d.contact ? " або телефоном." : ".") +
-            " Дані побачать диспетчер і призначений майстер.",
+            channels(ctx, d.contact) +
+            ". Дані побачать диспетчер і призначений майстер.",
         ].join("\n"),
         new InlineKeyboard()
           .text("Подати заявку", key + "submit")
@@ -317,8 +318,7 @@ export function draftHandlers(chat: PrivateChat) {
             " подано</b>\n" +
             systemLabels[request.system] +
             "\n\nДякуємо! Якщо знадобляться уточнення, диспетчер зв’яжеться з вами " +
-            channel(ctx) +
-            (request.contact ? " або телефоном" : "") +
+            channels(ctx, request.contact) +
             ".\n\nЧас виїзду з’явиться в «Моїх заявках», щойно його погодять.",
           new InlineKeyboard().text("Переглянути " + number, "request:" + request.id),
         );
