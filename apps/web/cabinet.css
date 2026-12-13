@@ -684,62 +684,245 @@ dialog.telegramDialog {
 }
 
 .residentContact {
-  margin-bottom: 18px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--soft);
+  container-type: inline-size;
+  margin: 0 0 20px;
   font-size: 14px;
+  background: #fff;
+  border: 1px solid #dbe5de;
+  border-radius: 17px;
+  overflow: hidden;
 }
-.residentContact h3,
+.contactTop,
 .contactLinks,
 .contactLinks a,
-.contactLinks button {
+.askResident,
+.contactActions,
+.contactHint,
+.exchange small,
+.contactActions button {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
+}
+.contactTop {
+  padding: 14px 16px;
   flex-wrap: wrap;
+  gap: 12px;
+}
+.contactTop > div:not(.contactLinks) {
+  flex: 1;
+  min-width: 100px;
+}
+.residentInitials {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 800;
+}
+.residentContact small {
+  display: block;
+  color: var(--dim);
+  font-weight: 550;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.residentContact h3 {
+  font-size: 16px;
+  line-height: 1.35;
+  margin: 0;
 }
 .contactLinks {
-  column-gap: 18px;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
 }
-.contactLinks a,
-.contactLinks button {
+.contactLinks a {
   min-height: 40px;
+  max-width: 100%;
+  padding: 8px 12px;
+  gap: 7px;
   font-weight: 750;
   text-decoration: none;
   color: var(--accent);
+  background: #f3f7f4;
+  border-radius: 11px;
+  font-size: 13px;
+}
+.contactLinks .directChat {
+  color: #156294;
+  background: #eff7ff;
+}
+.contactLinks svg,
+.exchange svg,
+.contactActions svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.directChat svg:last-child {
+  width: 13px;
+  height: 13px;
+}
+.askResident {
+  width: 100%;
   text-align: left;
+  font-size: 14px;
+  font-weight: 760;
+  color: var(--accent);
+  padding: 12px 17px;
+  min-height: 46px;
+  background: #f6f9f6;
+  border-radius: 0;
 }
-.contactLinks a:hover,
-.contactLinks button:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.askResident > svg:last-child {
+  margin-left: auto;
 }
-.contactLinks svg {
-  width: 16px;
-  height: 16px;
+.askResident > svg {
+  flex: none;
+}
+.askResident > span {
+  display: grid;
+  gap: 2px;
+}
+.askResident,
+.contactLinks a {
+  transition: background-color 0.16s ease;
+}
+@media (hover: hover) {
+  .askResident:hover,
+  .contactLinks a:hover {
+    background: #eaf3e9;
+  }
+  .contactLinks .directChat:hover {
+    background: #dbefff;
+  }
+}
+.questionStatus,
+.residentContact form {
+  border-top: 1px solid var(--line);
+  padding: 14px 16px;
+}
+.questionStatus details {
+  padding-bottom: 12px;
+}
+.questionStatus summary {
+  color: var(--dim);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+.questionStatus details .exchange {
+  margin: 12px 0;
+}
+.exchange {
+  display: grid;
+  gap: 10px;
+}
+.exchange p {
+  max-width: 90%;
+  padding: 10px 13px;
+  white-space: pre-wrap;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.exchange b {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 2px;
+  color: var(--accent);
+}
+.staffNote {
+  justify-self: end;
+  background: #e8f3df;
+  border-radius: 14px 14px 3px 14px;
+}
+.residentNote {
+  justify-self: start;
+  background: #f0f4f6;
+  border-radius: 14px 14px 14px 3px;
+}
+.exchange small {
+  display: flex;
+  justify-self: end;
+  gap: 6px;
+}
+.exchange .deliveryError,
+.residentContact [role="alert"] {
+  color: #a13f23;
 }
 .residentContact form {
   margin: 0;
-  padding: 10px 0 0;
-  border: 0;
+  background: #f8faf8;
+  border-radius: 0;
+  border-width: 1px 0 0;
   box-shadow: none;
+  display: grid;
+  gap: 8px;
+}
+.residentContact form label {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 750;
+  margin: 0;
+  color: var(--ink);
 }
 .residentContact textarea {
+  font:
+    500 16px/1.45 Manrope,
+    sans-serif;
+  color: var(--ink);
+  background: white;
+  border: 1px solid #bdcdc2;
+  border-radius: 11px;
+  padding: 10px 12px;
   width: 100%;
-  min-height: 74px;
+  resize: vertical;
+  min-height: 84px;
 }
-.questionStatus {
-  margin-top: 10px;
-  display: grid;
-  gap: 6px;
-  white-space: pre-wrap;
+.residentContact textarea:focus {
+  outline: 2px solid #34765b;
+  outline-offset: 1px;
 }
-.residentContact .actions {
-  display: flex;
+.contactHint {
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.contactActions {
+  justify-content: flex-end;
   gap: 14px;
-  align-items: center;
+  margin-top: 4px;
 }
-.residentContact .primary {
-  min-height: 42px;
+.contactActions button {
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 44px;
+}
+.contactActions .primary {
+  flex: none;
+  padding: 0 15px;
+}
+@container (max-width:500px) {
+  .contactTop {
+    padding: 13px;
+    gap: 10px;
+  }
+  .contactLinks {
+    width: 100%;
+  }
+  .contactLinks a {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 44px;
+  }
+  .questionStatus,
+  .residentContact form,
+  .askResident {
+    padding: 12px;
+  }
 }

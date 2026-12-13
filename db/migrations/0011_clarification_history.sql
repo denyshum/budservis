@@ -1,0 +1,1 @@
+ALTER TABLE "request_questions" ADD COLUMN "history" jsonb DEFAULT '[]'::jsonb NOT NULL;

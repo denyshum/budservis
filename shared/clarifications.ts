@@ -30,9 +30,12 @@ export async function askResident(user: Profile, requestId: number, input: unkno
         throw new WorkflowError("INVALID_TRANSITION", "Уже є запитання без відповіді.");
       await tx.delete(questions).where(eq(questions.id, previous.id));
     }
+    const history = previous?.history ?? [];
+    if (previous?.answer)
+      history.push({ author: previous.author, question: previous.question, answer: previous.answer });
     const [created] = await tx
       .insert(questions)
-      .values({ requestId, author: user.role, question })
+      .values({ requestId, author: user.role, question, history })
       .returning({ id: questions.id });
     return found(created);
   });

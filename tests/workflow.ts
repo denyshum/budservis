@@ -41,6 +41,39 @@ const defaults = { title: "Ремонт ліфта", technicianId: 2, scheduledA
 const outage = { from: scheduledAt, to: future(26) };
 const error = (code: string) => (e: unknown) => e instanceof WorkflowError && e.code === code;
 
+async function liveWorkspace() {
+  await dispatch("workspace/events", undefined, 401);
+  const login = await fetch(base + "auth/login", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ login: "dispatcher", password: process.env.DEMO_PASSWORD }),
+  });
+  const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
+  const stream = await fetch(base + "workspace/events", {
+    headers: { cookie }, signal: AbortSignal.timeout(8000),
+  });
+  assert.match(stream.headers.get("content-type")!, /text\/event-stream/);
+  const reader = stream.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  async function nextRefresh() {
+    while (!buffer.includes("data: refresh\n\n")) {
+      const { done, value } = await reader.read();
+      assert.ok(!done);
+      buffer += value;
+    }
+    assert.match(buffer, /^(retry: 2500\n\n)?data: refresh\n\n$/);
+    buffer = "";
+  }
+  try {
+    await nextRefresh();
+    // The fixture DB is isolated. A write in another connection must wake the browser.
+    await pool.query("UPDATE requests SET description = description WHERE id = 1");
+    await nextRefresh();
+    console.log("OK · SSE, авторизація та сигнал без даних мешканця.");
+  } finally {
+    await reader.cancel();
+  }
+}
+
 async function drafts() {
   const draft = await createDraft(alice, {});
   assert.equal(draft.description, null);
@@ -171,6 +204,7 @@ async function ventilation() {
 }
 
 try {
+  await liveWorkspace();
   await dispatch("requests", undefined, 401);
   for (const [call, login] of [[dispatch, "dispatcher"], [master, "master1"], [other, "master2"]] as const) {
     await call("auth/login", { login, password: process.env.DEMO_PASSWORD });

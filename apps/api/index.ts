@@ -15,6 +15,7 @@ import { listPublicWorks } from "../../shared/public-works";
 import type { Profile } from "../../shared/domain";
 import { authenticate, fail, login, logout } from "./auth";
 
+import { subscribe } from "./updates";
 import { workspace, createTechnician, editTechnician } from "./cabinet";
 export const app = express();
 app.disable("x-powered-by");
@@ -69,6 +70,7 @@ app.post("/api/auth/telegram-code", authenticate, async (_req, res) => {
 app.get("/api/buildings/:id/entrances", authenticate, async (req, res) => {
   res.json(await buildingEntrances(parse(pathId, req.params.id)));
 });
+app.get("/api/workspace/events", authenticate, subscribe);
 app.get("/api/workspace", authenticate, async (_req, res) => {
   res.json(await workspace(res.locals.user));
 });

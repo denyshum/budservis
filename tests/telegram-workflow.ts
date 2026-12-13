@@ -144,10 +144,27 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
     assert.match(await resident.press("Під’їзд №2"), /Тихого Саду.*\nПід’їзд №2/);
   }
 
+  const newcomer = bot.person(920000009);
+  assert.match(await newcomer.say("/start report"), /Оберіть будинок/);
+  await newcomer.say("Мій будинок");
+  await newcomer.press("вул. Тихого Саду, 12");
+  await newcomer.press("Під’їзд №1");
+  bot.restart();
+  const confirmation = await newcomer.press("Повідомити про проблему");
+  assert.match(confirmation, /Це ваш будинок[\s\S]*Під’їзд №1/);
+  await newcomer.press("Інший будинок");
+  await newcomer.press("пров. Сонячних Дахів, 7");
+  assert.match(await newcomer.press("Увесь будинок"), /Крок 2 з 5[\s\S]*Сонячних Дахів/);
+  assert.match(await newcomer.say("Мій будинок"), /Тихого Саду[\s\S]*Під’їзд №1/);
+  await newcomer.say("Мої заявки");
+  await newcomer.press("Видалити чернетку");
+  await newcomer.press("Так, видалити");
+
   await alice.say("Повідомити про проблему");
-  await alice.press("До чернетки");
+  await alice.say("Мої заявки");
   await alice.press("Видалити чернетку");
-  assert.match(await alice.press("Скасувати"), /Чернетка заявки/);
+  assert.match(await alice.press("Скасувати"), /Це ваш будинок/);
+  await alice.say("Мої заявки");
   await alice.press("Видалити чернетку");
   const confirm = alice.last.markup as InlineKeyboardMarkup;
   const [deleteButton] = confirm.inline_keyboard.flat();
@@ -161,25 +178,47 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
     [alice, "Ліфт зупинився"],
     [bob, "Ліфт не реагує"],
   ] as const) {
-    assert.match(await resident.say("Повідомити про проблему"), /Тихого Саду[\s\S]*Під’їзд №2/);
-    if (resident === alice) await resident.press("Продовжити");
-    await resident.press("Ліфт");
-
-    assert.match(resident.last.message.text, /Опишіть проблему/);
-    bot.restart();
-    assert.match(await resident.say(description), new RegExp(description));
-    bot.restart();
-    assert.match(await resident.say("Повідомити про проблему"), new RegExp(description));
+    const home = await resident.say("Повідомити про проблему");
+    assert.match(home, /Крок 1 з 5[\s\S]*Це ваш будинок[\s\S]*Тихого Саду[\s\S]*Під’їзд №2/);
+    assert.doesNotMatch(home, /Оберіть будинок/);
+    assert.match(await resident.press("Так, усе правильно"), /Крок 2 з 5/);
     if (resident === alice) {
-      assert.match(resident.last.message.text, /@test_alice/);
-      await resident.press("Додати телефон");
+      await alice.press("‹ Назад");
+      await alice.press("Змінити під’їзд");
+      await alice.press("Під’їзд №2");
+    }
+    assert.match(await resident.press("Ліфт"), /Крок 3 з 5[\s\S]*Опишіть проблему/);
+    bot.restart();
+    const contact = await resident.say(description);
+    assert.match(contact, /Крок 4 з 5[\s\S]*Бажаєте додати номер телефону/);
+    bot.restart();
+    assert.equal(await resident.say("Повідомити про проблему"), contact);
+    if (resident === alice) {
+      assert.match(contact, /@test_alice/);
+      assert.doesNotMatch(contact, /у цьому боті/);
+      await resident.press("Так, додати номер");
       assert.match(await resident.say("123"), /Перевірте номер/);
-      await resident.say("050 111 22 33");
+      assert.match(await resident.say("050 111 22 33"), /Крок 5 з 5/);
+      await resident.press("Змінити дані");
       await resident.press("Прибрати телефон");
+      await resident.press("Змінити дані");
       await resident.press("Додати телефон");
       await resident.say("050 111 22 33");
+      await resident.press("Змінити дані");
       await resident.press("Редагувати опис");
       assert.match(await resident.say("Ліфт зупинився між поверхами", resident.last), /між поверхами/);
+    } else {
+      assert.match(contact, /у цьому боті/);
+      assert.doesNotMatch(contact, /@|нікнейм/);
+      await resident.press("‹ Назад");
+      await resident.press("Залишити цей опис");
+      assert.match(
+        await resident.press("Ні, без телефону"),
+        /Крок 5 з 5[\s\S]*Ліфт не реагує[\s\S]*у цьому боті/,
+      );
+      bot.restart();
+      await resident.say("Мої заявки");
+      assert.match(await resident.press("Продовжити чернетку"), /Крок 5 з 5/);
     }
     const submitted = await resident.press("Подати заявку");
     const id = Number(submitted.match(/З-(\d+) подано/)?.[1]);
@@ -292,6 +331,9 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
   await alice.press("Відповісти");
   await alice.say("На другому");
   assert.match(await tech.callback("work:" + work.id + ":requests:1"), /На другому/);
+  await dispatch("requests/" + first + "/question", { question: "О котрій годині?" }, 201);
+  assert.equal((await dispatch("requests/" + first)).clarification.history[0].answer, "На другому");
+  await bot.flush();
   await tech.press("До роботи Р-" + work.id);
   await dispatch(path, { technicianId: 3 }, 200, "PATCH");
   const removed = await bot.flush();

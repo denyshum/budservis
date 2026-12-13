@@ -56,7 +56,12 @@ export async function showRequests(ctx: PrivateContext, page?: string) {
   const list = pageOf(all, page, "requests");
   const keyboard = new InlineKeyboard();
   const lines = ["<b>Мої заявки</b>"];
-  if (draft) keyboard.text("Продовжити чернетку", "draft:" + draft.id + ":next").row();
+  if (draft)
+    keyboard
+      .text("Продовжити чернетку", "draft:" + draft.id + ":next")
+      .row()
+      .text("Видалити чернетку", "draft:" + draft.id + ":delete")
+      .row();
   if (!list.items.length) lines.push("У вас ще немає поданих заявок.");
   for (const item of list.items) {
     const code = requestNumber(item.id);

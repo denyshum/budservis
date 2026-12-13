@@ -1,0 +1,1 @@
+ALTER TABLE "request_drafts" ADD COLUMN "step" text;

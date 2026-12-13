@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   pgTable, pgEnum, boolean, integer, text, timestamp, foreignKey, unique, index, check, jsonb,
 } from "drizzle-orm/pg-core";
-import { roles, statuses, systems } from "../shared/domain";
+import { type reportSteps, roles, statuses, systems } from "../shared/domain";
 
 // IDs 1–99 are reserved for reproducible demo fixtures.
 const id = () => integer().primaryKey().generatedByDefaultAsIdentity({ startWith: 100 });
@@ -93,6 +93,7 @@ export const drafts = pgTable("request_drafts", {
   system: system(),
   description: text(),
   contact: text(),
+  step: text().$type<typeof reportSteps[number]>(),
   updatedAt: time("updated_at").notNull().defaultNow(),
 }, t => [
   foreignKey({ columns: [t.buildingId, t.entranceId], foreignColumns: [entrances.buildingId, entrances.id] }),
@@ -120,6 +121,7 @@ export const questions = pgTable("request_questions", {
   author: role().notNull(),
   question: text().notNull(),
   answer: text(),
+  history: jsonb().$type<{ author: typeof roles[number]; question: string; answer: string }[]>().notNull().default([]),
   due: time("due").defaultNow(),
   attempts: integer().notNull().default(0),
   failed: boolean().notNull().default(false),

@@ -180,7 +180,9 @@ export async function chooseBuilding(
   if (query) footer.text("Усі адреси", callback + ":page:0").row();
   return card(
     ctx,
-    prompt + "\nМожна написати частину назви вулиці та номер будинку.",
+    (callback.startsWith("draft:") ? "Крок 1 з 5 · Адреса\n\n" : "") +
+      prompt +
+      "\nМожна написати частину назви вулиці та номер будинку.",
     keyboard,
     buildings.navigation,
     footer.text("‹ Назад", back),
@@ -203,7 +205,10 @@ export async function chooseEntrance(
   keyboard.text("Увесь будинок", callback + ":0");
   return card(
     ctx,
-    "<b>" + escapeHtml(building.address) + "</b>\nОберіть під’їзд.",
+    (callback.startsWith("draft:") ? "Крок 1 з 5 · Адреса\n\n" : "") +
+      "<b>" +
+      escapeHtml(building.address) +
+      "</b>\nОберіть під’їзд або весь будинок.",
     keyboard,
     entrances.navigation,
     new InlineKeyboard().text("‹ Назад", back),

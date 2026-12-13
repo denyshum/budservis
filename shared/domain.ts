@@ -1,3 +1,4 @@
+export const reportSteps = ["address","system","describe","contact","phone","review"] as const;
 export const roles = ["dispatcher", "technician"] as const;
 export const systems = ["water", "heating", "electricity", "lift", "sewage", "ventilation"] as const;
 export const statuses = ["scheduled", "in_progress", "in_review", "completed", "revisit_requested"] as const;

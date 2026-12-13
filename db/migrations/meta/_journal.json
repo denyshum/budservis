@@ -64,6 +64,27 @@
       "when": 1797121399487,
       "tag": "0008_telegram_clarifications",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797122052113,
+      "tag": "0009_report_step",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797154772301,
+      "tag": "0010_workspace_updates",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797154877607,
+      "tag": "0011_clarification_history",
+      "breakpoints": true
     }
   ]
 }

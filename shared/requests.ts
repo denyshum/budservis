@@ -2,7 +2,7 @@ import { and, desc, eq, getTableColumns, isNull, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/client";
 import { buildings, drafts, entrances, questions, requests, residentLocations, works } from "../db/schema";
-import type { Profile } from "./domain";
+import { type Profile, reportSteps } from "./domain";
 import { WorkflowError } from "./errors";
 import { dispatcher, found, id, note, parse, resolveEntrance, target, type Tx } from "./validation";
 
@@ -12,6 +12,7 @@ const contact = z.string().regex(/^\+[1-9]\d{7,14}$/).nullable();
 const identity = z.object({name: z.string().trim().min(1).max(256), username: z.string().regex(/^[A-Za-z0-9_]{1,32}$/).nullable()});
 const draftInput = z.strictObject({
   ...target, buildingId: id.nullable(), system: target.system.nullable(), description: note.nullable(), contact,
+  step: z.enum(reportSteps).nullable(),
 }).partial();
 const { residentTelegramId: owner, ...draftFields } = getTableColumns(drafts);
 const { residentTelegramId: sender, ...requestFields } = getTableColumns(requests);
@@ -103,7 +104,7 @@ export function submitDraft(tg: string, draftId?: number, profile?: z.infer<type
 export async function readRequests(where?: SQL, connection: typeof db | Tx = db) {
   const rows = await connection.select({
     ...requestFields, status: works.status, scheduledAt: works.scheduledAt,
-    clarification: { id: questions.id, author: questions.author, question: questions.question, answer: questions.answer, failed: questions.failed, due: questions.due },
+    clarification: { id: questions.id, author: questions.author, history: questions.history, question: questions.question, answer: questions.answer, failed: questions.failed, due: questions.due },
   }).from(requests)
     .leftJoin(questions, eq(questions.requestId, requests.id))
     .leftJoin(works, eq(works.id, requests.workId)).where(where)

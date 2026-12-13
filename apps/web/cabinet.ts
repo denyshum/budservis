@@ -70,6 +70,28 @@ export function useSession() {
       window.removeEventListener("pageshow", update);
     };
   }, [refresh]);
+  const userId = state?.user.id;
+  useEffect(() => {
+    if (!userId || typeof EventSource === "undefined") return;
+    const stream = new EventSource("/api/workspace/events");
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const update = () => {
+      if (document.hidden) return;
+      if (writing.current) {
+        timer = setTimeout(update, 200);
+        return;
+      }
+      void refresh();
+    };
+    stream.onmessage = () => {
+      clearTimeout(timer);
+      timer = setTimeout(update, 100);
+    };
+    return () => {
+      stream.close();
+      clearTimeout(timer);
+    };
+  }, [userId, refresh]);
   async function write<T = { id: number }>(path: string, data: unknown, method = "POST") {
     if (writing.current) throw Error("Зачекайте на завершення попередньої дії.");
     writing.current = true;
