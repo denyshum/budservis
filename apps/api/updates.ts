@@ -6,6 +6,7 @@ import { pool } from "../../db/client";
 const tabs = new Set<Response>();
 let listener: PoolClient | undefined;
 let starting = false;
+let closing = false;
 function stopListener() {
   const current = listener;
   listener = undefined;
@@ -20,10 +21,14 @@ function signal() {
   for (const res of tabs) res.write("data: refresh\n\n");
 }
 async function listen() {
-  if (listener || starting) return;
+  if (listener || starting || closing) return;
   starting = true;
   try {
     const client = await pool.connect();
+    if (closing || !tabs.size) {
+      client.release();
+      return;
+    }
     listener = client;
     client.on("error", () => {
       if (listener === client) disconnect();
@@ -40,6 +45,10 @@ async function listen() {
 }
 
 export function subscribe(_req: Request, res: Response) {
+  if (closing) {
+    res.sendStatus(503);
+    return;
+  }
   res.set({
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-store, no-transform",
@@ -61,5 +70,6 @@ export function subscribe(_req: Request, res: Response) {
   else void listen();
 }
 export function closeStreams() {
-  for (const res of tabs) res.end();
+  closing = true;
+  disconnect();
 }

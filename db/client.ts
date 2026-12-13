@@ -4,6 +4,9 @@ import { Pool } from "pg";
 import { z } from "zod";
 
 const connectionString = process.env.DATABASE_URL;
+if (process.env.NODE_ENV === "production" && !connectionString) {
+  throw new Error("У production потрібно задати DATABASE_URL.");
+}
 const local = connectionString ? null : z.object({
   POSTGRES_PORT: z.coerce.number().int().positive(),
   POSTGRES_USER: z.string().min(1),
@@ -22,4 +25,6 @@ export const pool = new Pool({
   connectionTimeoutMillis: 5000,
   max: 10,
 });
+// pg removes disconnected idle clients and opens new ones on demand.
+pool.on("error", () => console.error("Втрачено з’єднання з PostgreSQL."));
 export const db = drizzle(pool);

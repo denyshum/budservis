@@ -1,13 +1,20 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { eq } from "drizzle-orm";
 import { db, pool } from "../db/client";
 import { users } from "../db/schema";
 import { createBot } from "../apps/bot/bot";
 import { hashPassword } from "../apps/api/password";
+import { site } from "../apps/api/site";
 import type { StaffWork } from "../shared/domain";
 
-const root = "http://127.0.0.1:" + (process.env.SMOKE_PORT ?? "5173");
+assert.match(process.env.POSTGRES_DB ?? "", /^budservis_test_[a-f0-9]{20}$/);
+const server = site.listen(0, "127.0.0.1");
+await once(server, "listening");
+const address = server.address();
+assert.ok(address && typeof address !== "string");
+const root = "http://127.0.0.1:" + address.port;
 let cookie = "";
 async function call(path: string, status: number, data?: unknown) {
   const response = await fetch(root + "/api/" + path, {
@@ -85,7 +92,9 @@ try {
     await call("auth/me", 401); // Replay of the revoked cookie.
   }
   await testBot();
-  console.log("OK · Vite, API, PostgreSQL, три профілі, права, сесії та grammY без мережі Telegram.");
+  console.log("OK · Зібраний веб, API, PostgreSQL, три профілі, права, сесії та grammY без мережі Telegram.");
 } finally {
+  server.close();
+  server.closeAllConnections();
   await pool.end();
 }

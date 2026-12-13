@@ -4,6 +4,14 @@ import { app } from "./index";
 
 export const site = express();
 site.disable("x-powered-by");
+site.use((_req, res, next) => {
+  res.set({
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+  });
+  next();
+});
 site.use(
   "/assets",
   express.static(resolve("dist/web/assets"), { immutable: true, maxAge: "1y", index: false }),

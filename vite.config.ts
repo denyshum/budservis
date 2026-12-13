@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { defineConfig, type Connect } from "vite";
+import { defineConfig, loadEnv, type Connect } from "vite";
 import react from "@vitejs/plugin-react";
 
 const redirectCabinet: Connect.NextHandleFunction = (req, res, next) => {
@@ -9,7 +9,7 @@ const redirectCabinet: Connect.NextHandleFunction = (req, res, next) => {
   res.end();
 };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   root: "apps/web",
   envDir: resolve("."),
   plugins: [
@@ -28,7 +28,7 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
-    proxy: { "/api": "http://127.0.0.1:3000" },
+    proxy: { "/api": `http://127.0.0.1:${loadEnv(mode, resolve("."), "PORT").PORT || 3000}` },
   },
   build: {
     outDir: "../../dist/web",
@@ -40,4 +40,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));
