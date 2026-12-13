@@ -1,21 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
-import { useBuildings, type Building } from "./publicApi";
+import type { useBuildings, Building } from "./publicApi";
 import { suggestions } from "./works";
 
 export function Search({
   selected,
   select,
+  buildings,
 }: {
   selected: Building | null;
   select: (building: Building | null) => void;
+  buildings: ReturnType<typeof useBuildings>;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [query, edit] = useState("");
   const [open, show] = useState(false);
   const [active, highlight] = useState(-1);
   const [prompt, setPrompt] = useState(false);
-  const buildings = useBuildings();
   const results = suggestions(buildings.items ?? [], query);
   const value = selected?.address ?? query;
   const visible = open && !selected && (!!query.trim() || prompt);

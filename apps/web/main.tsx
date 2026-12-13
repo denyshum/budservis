@@ -4,7 +4,7 @@ import { Icon } from "./Icon";
 import { Search } from "./Search";
 import { House, type View } from "./House";
 import { Summary, Details } from "./Notices";
-import { useClock, useWorks, type Building } from "./publicApi";
+import { useBuildings, useClock, useWorks, type Building } from "./publicApi";
 import { keys, systems } from "./services";
 import { prioritize } from "./works";
 import { telegramBotUrl } from "./telegram";
@@ -224,8 +224,12 @@ function Company() {
   );
 }
 
+const currentBuilding = () => Number(new URLSearchParams(location.search).get("building")) || null;
+
 function App() {
-  const [building, select] = useState<Building | null>(null);
+  const [buildingId, chooseBuilding] = useState(currentBuilding);
+  const buildings = useBuildings();
+  const building = buildings.items?.find(({ id }) => id === buildingId) ?? null;
   const [view, open] = useState<View | null>(null);
   const now = useClock();
   const resource = useWorks(building?.id);
@@ -236,6 +240,20 @@ function App() {
     now,
     open,
   };
+  function select(building: Building | null) {
+    const id = building?.id ?? null;
+    if (id === buildingId) return;
+    const url = new URL(location.href);
+    if (building) url.searchParams.set("building", String(building.id));
+    else url.searchParams.delete("building");
+    history.pushState(null, "", url);
+    chooseBuilding(id);
+  }
+  useEffect(() => {
+    const restore = () => chooseBuilding(currentBuilding());
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
   useEffect(() => {
     const target = document.getElementById(location.hash.slice(1));
     if (target instanceof HTMLDetailsElement) target.open = true;
@@ -251,7 +269,7 @@ function App() {
               Як справи <span>вдома?</span>
             </h1>
             <label htmlFor="address">Перевірте роботи й відключення за адресою</label>
-            <Search selected={building} select={select} />
+            <Search selected={building} select={select} buildings={buildings} />
             <Summary info={info} />
             <House info={info} />
           </div>

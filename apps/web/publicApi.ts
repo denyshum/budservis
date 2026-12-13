@@ -1,15 +1,16 @@
 import { z } from "zod";
 import { useEffect, useState } from "react";
+import { statuses, systems } from "../../shared/domain";
 
 const buildingSchema = z.object({ id: z.number().int().positive(), address: z.string().min(1) });
 const date = z.iso.datetime({ offset: true });
 const workSchema = z.object({
   id: z.number().int().positive(),
   title: z.string().min(1),
-  system: z.enum(["water", "heating", "lift", "electricity", "sewage", "ventilation"]),
+  system: z.enum(systems),
   entrance: z.number().int().positive().nullable(),
   scheduledAt: date,
-  status: z.enum(["scheduled", "in_progress", "in_review", "completed", "revisit_requested"]),
+  status: z.enum(statuses),
   outage: z.object({ from: date, to: date }).nullable(),
 });
 export type Building = z.infer<typeof buildingSchema>;

@@ -326,6 +326,7 @@ aside {
 }
 .rowText .sub {
   font-size: 13px;
+  overflow-wrap: anywhere;
 }
 .tile {
   border-radius: 13px;

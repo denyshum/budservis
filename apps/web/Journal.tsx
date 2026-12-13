@@ -439,6 +439,7 @@ function Details({ r, after }: { r: Ticket; after: () => void }) {
   const [error, report] = useState("");
   const matches = candidates(r, jobs);
   const [form, showForm] = useState(false);
+  const [confirmLink, chooseLink] = useState<number | null>(null);
   const linked = r.job;
   async function attach(j: Job) {
     try {
@@ -524,10 +525,24 @@ function Details({ r, after }: { r: Ticket; after: () => void }) {
                           : "Збігаються адреса й система."}
                       </p>
                       <JobInfo job={job} />
-                      <button className="primary" disabled={pending} onClick={() => attach(job)}>
-                        <Icon name="link" />
-                        {matches.length > 1 ? "Прив’язати до " + jobCode(job) : "Прив’язати"}
-                      </button>
+                      {confirmLink === job.id ? (
+                        <>
+                          <p>Прив’язати заявку {requestCode(r)} до роботи {jobCode(job)}?</p>
+                          <div className="actions">
+                            <button className="primary" disabled={pending} onClick={() => attach(job)}>
+                              Підтвердити прив’язування
+                            </button>
+                            <button className="outline" disabled={pending} onClick={() => chooseLink(null)}>
+                              Скасувати
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <button className="primary" disabled={pending} onClick={() => chooseLink(job.id)}>
+                          <Icon name="link" />
+                          {matches.length > 1 ? "Прив’язати до " + jobCode(job) : "Прив’язати"}
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
