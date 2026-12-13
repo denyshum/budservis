@@ -1,13 +1,13 @@
 import { Bot, InlineKeyboard } from "grammy";
 import { WorkflowError, getDraft, residentLocation } from "../../shared/workflow";
 import { findTechnician } from "../../shared/staff";
+import { answerTarget } from "../../shared/clarifications";
 import { note } from "../../shared/validation";
 import { beginReport, saveDescription, savePhone } from "./draft";
 import { clarificationHandlers, saveClarification } from "./clarifications";
 import { residentHandlers } from "./resident";
 import { technicianHandlers, workNote, showWorks } from "./technician";
 import {
-  card,
   chooseBuilding,
   chatState,
   mainKeyboard,
@@ -39,22 +39,14 @@ async function dashboard(ctx: PrivateContext) {
   ]
     .filter(Boolean)
     .join("\n");
-  if (!ctx.callbackQuery)
-    return ctx.reply(text, { parse_mode: "HTML", reply_markup: mainKeyboard(!!user) });
-  const buttons = new InlineKeyboard();
-  if (user) buttons.text(menu.assigned, "works:0").row();
-  return card(
-    ctx,
-    text,
-    buttons
-      .text(draft ? "Продовжити чернетку" : menu.report, "report")
-      .row()
-      .text(menu.requests, "requests:0")
-      .text(menu.notices, "notices:0")
-      .row()
-      .text(menu.home, "home")
-      .text(menu.settings, "settings"),
-  );
+  if (ctx.callbackQuery)
+    return ctx.reply(
+      draft
+        ? "Чернетку збережено. Продовжити можна в «Моїх заявках»."
+        : "Оберіть дію в меню внизу чату.",
+      { reply_markup: mainKeyboard(!!user) },
+    );
+  return ctx.reply(text, { parse_mode: "HTML", reply_markup: mainKeyboard(!!user) });
 }
 
 export function createBot(token: string) {
@@ -65,7 +57,26 @@ export function createBot(token: string) {
       if (ctx.callbackQuery) await ctx.answerCallbackQuery().catch(() => undefined);
       const { input } = await chatState(ctx);
       const text = ctx.message?.text;
-      if (input && text && !text.startsWith("/") && !Object.values(menu).includes(text)) {
+      const plain = text && !text.startsWith("/") && !Object.values(menu).includes(text);
+      if (plain) {
+        const replied = ctx.message?.reply_to_message;
+        // A Telegram reply wins over an unrelated open form. Never guess between requests.
+        if (!input || replied?.from?.id === ctx.me.id) {
+          const target = await answerTarget(telegramId(ctx), replied?.message_id);
+          if (target === "multiple")
+            return ctx.reply(
+              "Є кілька відкритих запитань. Відповідайте на конкретне повідомлення або відкрийте потрібну заявку в «Моїх заявках».",
+            );
+          if (target) {
+            const sent = await saveClarification(ctx, "answer", target, text);
+            if (sent && input?.kind === "answer" && input.id === target) await setInput(ctx, null);
+            return;
+          }
+          if (replied?.from?.id === ctx.me.id && replied.text?.startsWith("💬 "))
+            return ctx.reply("Це запитання вже закрите. Перегляньте листування в «Моїх заявках».");
+        }
+      }
+      if (input && plain) {
         if (input.expires < Date.now()) {
           await setInput(ctx, null);
           return ctx.reply("Час для відповіді минув. Відкрийте чернетку або роботу ще раз.");

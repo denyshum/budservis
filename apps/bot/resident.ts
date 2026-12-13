@@ -10,7 +10,9 @@ import {
   residentRequests,
   saveResidentLocation,
   getDraft,
+  WorkflowError,
 } from "../../shared/workflow";
+import { conversation } from "./clarifications";
 import { draftHandlers } from "./draft";
 import {
   card,
@@ -25,6 +27,7 @@ import {
   requestProgress,
   requestSummary,
   requestNumber,
+  setInput,
   targetLabels,
   telegramId,
   houseProgress,
@@ -40,13 +43,7 @@ async function showHome(ctx: PrivateContext) {
   return card(
     ctx,
     "<b>Мій будинок</b>\n" + address + "\n" + (entrance ?? "Увесь будинок"),
-    new InlineKeyboard()
-      .text(menu.report, "report")
-      .row()
-      .text(menu.notices, "notices:0")
-      .row()
-      .text("Змінити адресу", "home:building:page:0")
-      .text(menu.settings, "settings"),
+    new InlineKeyboard().text("Змінити адресу", "home:building:page:0"),
   );
 }
 
@@ -80,13 +77,13 @@ export async function showRequests(ctx: PrivateContext, page?: string) {
       .text(code + " · " + systemLabels[item.system], "request:" + item.id + ":" + list.page)
       .row();
   }
-  if (!draft) keyboard.text("Нова заявка", "report");
+  if (!draft && !list.items.length) lines.push("Оберіть «Повідомити про проблему» в меню внизу чату.");
   return card(
     ctx,
     lines.join("\n\n"),
     keyboard,
     list.navigation,
-    new InlineKeyboard().text("Оновити", "requests:" + list.page).text("До меню", "menu"),
+    new InlineKeyboard().text("Оновити", "requests:" + list.page),
   );
 }
 
@@ -115,11 +112,7 @@ async function showNotices(ctx: PrivateContext, page?: string) {
     ctx,
     lines.join("\n\n"),
     notices.navigation,
-    new InlineKeyboard()
-      .text("Оновити", "notices:" + notices.page)
-      .text(menu.settings, "settings")
-      .row()
-      .text(menu.home, "home"),
+    new InlineKeyboard().text("Оновити", "notices:" + notices.page),
   );
 }
 
@@ -135,7 +128,7 @@ async function settings(ctx: PrivateContext) {
   return card(
     ctx,
     "<b>Сповіщення</b>\n\nНатисніть на категорію, щоб увімкнути або вимкнути повідомлення. Позначка ✓ означає, що вони ввімкнені.",
-    keyboard.text("До меню", "menu"),
+    keyboard,
   );
 }
 
@@ -181,12 +174,26 @@ export function residentHandlers(chat: PrivateChat) {
     });
     return ctx.match[1] === "notices" ? showNotices(ctx) : showHome(ctx);
   });
+  chat.callbackQuery(/^thread:(\d+):(\d+)$/, async (ctx) => {
+    const r = await residentRequest(telegramId(ctx), Number(ctx.match[1]));
+    if (!r.clarification) throw new WorkflowError("NOT_FOUND");
+    return conversation(
+      ctx,
+      r.id,
+      r.clarification,
+      Number(ctx.match[2]),
+      "thread:" + r.id + ":",
+      "request:" + r.id,
+    );
+  });
   chat.hears(menu.requests, (ctx) => showRequests(ctx));
   chat.callbackQuery(/^requests:(\d+)$/, (ctx) => showRequests(ctx, ctx.match[1]));
   chat.callbackQuery(/^request:(\d+)(?::(\d+))?$/, async (ctx) => {
     const r = await residentRequest(telegramId(ctx), Number(ctx.match[1]));
     const l = await targetLabels(r);
     const q = r.clarification;
+    const open = q && !q.answer && r.status !== "completed";
+    if (open) await setInput(ctx, { kind: "answer", id: q.id });
     return card(
       ctx,
       [
@@ -198,11 +205,22 @@ export function residentHandlers(chat: PrivateChat) {
         q &&
           "\n<b>Уточнення</b>\n" +
             escapeHtml(q.question) +
-            (q.answer ? "\nВаша відповідь · " + escapeHtml(q.answer) : ""),
+            (q.answer
+              ? "\nВаша відповідь · " + escapeHtml(q.answer)
+              : open
+                ? "\n\nНапишіть відповідь тут одним повідомленням до 600 символів."
+                : "\nЗаявку закрито без відповіді."),
       ]
         .filter(Boolean)
         .join("\n"),
-      ...(q && !q.answer ? [new InlineKeyboard().text("Відповісти", "answer:" + q.id)] : []),
+      ...(q?.history.length
+        ? [
+            new InlineKeyboard().text(
+              "Попередні уточнення · " + q.history.length,
+              "thread:" + r.id + ":" + (q.history.length - 1),
+            ),
+          ]
+        : []),
       ...(r.status === "completed" ? [new InlineKeyboard().text("Подати нову заявку", "report")] : []),
       new InlineKeyboard()
         .text("‹ Мої заявки", "requests:" + (ctx.match[2] ?? 0))

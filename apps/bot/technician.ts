@@ -1,4 +1,6 @@
 import { InlineKeyboard } from "grammy";
+import { conversation } from "./clarifications";
+import { markAnswerRead } from "../../shared/clarifications";
 import { findTechnician, linkTelegram, staffWorks } from "../../shared/staff";
 import { actOnWork, workDetails, WorkflowError } from "../../shared/workflow";
 import {
@@ -45,10 +47,7 @@ export async function showWorks(ctx: PrivateContext, page?: string, archive = fa
   const footer = new InlineKeyboard();
   if (archive) footer.text("‹ Мої роботи", "works:0");
   else if (all.length > filtered.length) footer.text("Завершені", "archive:0");
-  footer
-    .text("Оновити", (archive ? "archive:" : "works:") + list.page)
-    .row()
-    .text("До меню", "menu");
+  footer.text("Оновити", (archive ? "archive:" : "works:") + list.page);
   return card(ctx, lines.join("\n\n"), keyboard, list.navigation, footer);
 }
 async function showWork(
@@ -152,6 +151,20 @@ export function technicianHandlers(chat: PrivateChat) {
       new InlineKeyboard().text("Скасувати", "work:" + work.id + ":requests:" + index),
     );
   });
+  chat.callbackQuery(/^staffthread:(\d+):(\d+):(\d+)$/, async (ctx) => {
+    const work = await workDetails(await technician(ctx), Number(ctx.match[1]));
+    const position = work.requests.findIndex((r) => r.id === Number(ctx.match[2]));
+    const request = work.requests[position];
+    if (!request?.clarification) throw new WorkflowError("NOT_FOUND");
+    return conversation(
+      ctx,
+      request.id,
+      request.clarification,
+      Number(ctx.match[3]),
+      "staffthread:" + work.id + ":" + request.id + ":",
+      "work:" + work.id + ":requests:" + position,
+    );
+  });
   chat.callbackQuery(/^work:(\d+):requests:(\d+)$/, async (ctx) => {
     const work = await workDetails(await technician(ctx), Number(ctx.match[1]));
     const position = Math.min(Number(ctx.match[2]), work.requests.length - 1);
@@ -163,6 +176,7 @@ export function technicianHandlers(chat: PrivateChat) {
     if (position < work.requests.length - 1)
       keyboard.text("Наступна ›", key + ":requests:" + (position + 1));
     const q = request.clarification;
+    if (q?.answer) await markAnswerRead(await technician(ctx), request.id, q.id);
     const labels = await targetLabels(request);
     return card(
       ctx,
@@ -184,14 +198,24 @@ export function technicianHandlers(chat: PrivateChat) {
             "\n" +
             (q.answer
               ? "Відповідь · " + escapeHtml(q.answer)
-              : q.failed
-                ? "Не вдалося доставити"
-                : q.due
-                  ? "У черзі на відправлення"
-                  : "Очікуємо на відповідь"),
+              : work.status === "completed"
+                ? "Заявку закрито без відповіді"
+                : q.failed
+                  ? "Не вдалося доставити"
+                  : q.due
+                    ? "У черзі на відправлення"
+                    : "Очікуємо на відповідь"),
       ]
         .filter(Boolean)
         .join("\n"),
+      ...(q?.history.length
+        ? [
+            new InlineKeyboard().text(
+              "Попередні уточнення · " + q.history.length,
+              "staffthread:" + work.id + ":" + request.id + ":" + (q.history.length - 1),
+            ),
+          ]
+        : []),
       ...(request.telegram?.username
         ? [new InlineKeyboard().url("Написати в Telegram", "https://t.me/" + request.telegram.username)]
         : []),

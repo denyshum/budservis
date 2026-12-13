@@ -926,3 +926,41 @@ dialog.telegramDialog {
     padding: 12px;
   }
 }
+
+.contactArchive {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 13px 16px;
+  color: var(--accent);
+}
+
+.residentContact form.followup {
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: end;
+  padding: 10px 12px;
+}
+.followup label {
+  min-width: 0;
+}
+.residentContact .followup textarea {
+  height: 46px;
+  min-height: 46px;
+  max-height: 170px;
+  field-sizing: content;
+  padding: 10px;
+}
+@supports (field-sizing: content) {
+  .residentContact .followup textarea {
+    height: auto;
+  }
+}
+.followup .contactActions .primary {
+  width: 44px;
+  height: 46px;
+  padding: 0;
+  justify-content: center;
+}
+.followup [role="alert"] {
+  grid-column: 1 / -1;
+}

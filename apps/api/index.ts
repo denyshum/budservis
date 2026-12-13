@@ -9,7 +9,7 @@ import {
   actOnWork, buildingEntrances, createWork, linkRequests, listBuildings, patchWork, similarWorks,
   staffRequest, staffRequests, technicians, workDetails, WorkflowError,
 } from "../../shared/workflow";
-import { askResident } from "../../shared/clarifications";
+import { askResident, markAnswerRead } from "../../shared/clarifications";
 import { issueLinkCode, staffWorks } from "../../shared/staff";
 import { listPublicWorks } from "../../shared/public-works";
 import type { Profile } from "../../shared/domain";
@@ -89,6 +89,10 @@ app.get("/api/requests", authenticate, async (req, res) => {
 });
 app.get("/api/requests/:id", authenticate, async (req, res) => {
   res.json(await staffRequest(res.locals.user, parse(pathId, req.params.id)));
+});
+app.post("/api/requests/:id/question/:questionId/read", authenticate, async (req, res) => {
+  await markAnswerRead(res.locals.user, parse(pathId, req.params.id), parse(pathId, req.params.questionId));
+  res.sendStatus(204);
 });
 app.post("/api/requests/:id/question", authenticate, async (req, res) => {
   res.status(201).json(await askResident(res.locals.user, parse(pathId, req.params.id), req.body));

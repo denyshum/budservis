@@ -23,7 +23,7 @@ function session() {
     const response = await fetch(base + path, {
       method, headers: { cookie, "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
-    const data = await response.json();
+    const data = response.status===204 ? null : await response.json();
     const allowed = Array.isArray(expected) ? expected : [expected];
     assert.ok(allowed.includes(response.status), method + " " + path + " HTTP " + response.status);
     if (path === "auth/login") cookie = response.headers.get("set-cookie")!.split(";")[0]!;

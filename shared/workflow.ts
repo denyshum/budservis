@@ -190,7 +190,7 @@ export function actOnWork(actor: Profile, workId: number, input: unknown) {
     const changes: Partial<Work> = { status };
     if (status === "completed") {
       const closed = await tx.update(requests).set({ contact: null, telegram: null }).where(eq(requests.workId, work.id)).returning({ id: requests.id });
-      await tx.delete(questions).where(inArray(questions.requestId, closed.map(r => r.id)));
+      await tx.update(questions).set({ due: null }).where(inArray(questions.requestId, closed.map(r => r.id)));
     }
     if (action.type === "submit") changes.result = action.result;
     if (action.type === "request_revisit") changes.revisitReason = action.reason;

@@ -1,4 +1,4 @@
-import { and, desc, eq, getTableColumns, isNull, type SQL } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/client";
 import { buildings, drafts, entrances, questions, requests, residentLocations, works } from "../db/schema";
@@ -101,10 +101,10 @@ export function submitDraft(tg: string, draftId?: number, profile?: z.infer<type
   });
 }
 
-export async function readRequests(where?: SQL, connection: typeof db | Tx = db) {
+export async function readRequests(where?: SQL, connection: typeof db | Tx = db, viewer?: number) {
   const rows = await connection.select({
     ...requestFields, status: works.status, scheduledAt: works.scheduledAt,
-    clarification: { id: questions.id, author: questions.author, history: questions.history, question: questions.question, answer: questions.answer, failed: questions.failed, due: questions.due },
+    clarification: { id: questions.id, unread: sql<boolean>`(${questions.answer} is not null and not (${viewer ?? 0}::integer = any(${questions.seenBy}))) and ${!!viewer}`, author: questions.author, history: questions.history, question: questions.question, answer: questions.answer, failed: questions.failed, due: questions.due },
   }).from(requests)
     .leftJoin(questions, eq(questions.requestId, requests.id))
     .leftJoin(works, eq(works.id, requests.workId)).where(where)

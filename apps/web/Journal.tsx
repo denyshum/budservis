@@ -17,7 +17,7 @@ import {
   type Ticket,
 } from "./tickets";
 import { Controls, Sort, matches, compare, emptySearch, type Search } from "./Filters";
-import { useModel, useSession, Desk, useDesk, problem, type Panel, type Session } from "./cabinet";
+import { api, useModel, useSession, Desk, useDesk, problem, type Panel, type Session } from "./cabinet";
 import { Editor, WorkActions, History } from "./WorkForms";
 import { Login, Telegram, PersonDetail } from "./Staff";
 import "./journal.css";
@@ -154,9 +154,9 @@ function Row({
           <small>
             <b>{requestCode(r)}</b> · {r.date !== day() && dateText(r.date) + " "}
             {r.time}{" "}
-            {r.clarification?.answer ? (
+            {r.clarification?.unread ? (
               <span className="matchFlag" title="Мешканець відповів">
-                <Icon name="chat" /> Є відповідь
+                <Icon name="chat" /> Нова відповідь
               </span>
             ) : (
               !r.job &&
@@ -213,51 +213,106 @@ function JobInfo({ job }: { job: Job }) {
     </button>
   );
 }
+function useAnswerReceipt(requestId: number, questionId?: number) {
+  const answer = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const el = answer.current;
+    if (!questionId || !el) return;
+    let timer: number | undefined;
+    let visible = false;
+    let stopped = false;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (stopped || !visible || document.hidden) return;
+      timer = window.setTimeout(async () => {
+        const box = el.getBoundingClientRect();
+        const x = box.left + box.width / 2,
+          y = box.top + box.height / 2;
+        if (!el.contains(document.elementFromPoint(x, y))) {
+          schedule();
+          return;
+        }
+        try {
+          await api("requests/" + requestId + "/question/" + questionId + "/read", {});
+          stopped = true;
+        } catch {
+          if (!stopped) timer = window.setTimeout(schedule, 5000);
+        }
+      }, 900);
+    };
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        visible = !!entry && entry.intersectionRatio >= 0.5;
+        schedule();
+      },
+      { threshold: [0, 0.5] },
+    );
+    observer.observe(el);
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [requestId, questionId]);
+  return answer;
+}
 function ResidentContact({ r }: { r: Ticket }) {
   const { write, pending } = useDesk();
   const [asking, setAsking] = useState(false);
   const [question, setQuestion] = useState("");
   const [error, report] = useState("");
   const q = r.clarification;
-  if (!r.telegram) return null;
-  const { name, username } = r.telegram;
-  const canAsk = !q || q.answer || q.failed;
+  const answer = useAnswerReceipt(r.id, q?.unread ? q.id : undefined);
+  if (!r.telegram && !q) return null;
+  const closed = r.status === "completed";
+  const { name, username } = r.telegram ?? { name: "Мешканець", username: null };
+  const canAsk = !!r.telegram && !closed && (!q || q.answer || q.failed);
+  const followup = !!q?.answer;
   const role = (author: string) => (author === "dispatcher" ? "Диспетчер" : "Майстер");
   const phone = r.contact?.replace(/^(\+380)(\d{2})(\d{3})(\d{2})(\d{2})$/, "$1 $2 $3 $4 $5");
   return (
     <section className="residentContact" aria-label="Зв’язок із мешканцем">
-      <div className="contactTop">
-        <span className="residentInitials" aria-hidden="true">
-          {initials(name)}
-        </span>
-        <div>
-          <small>Заявник</small>
-          <h3>{name}</h3>
+      {closed ? (
+        <div className="contactArchive">
+          <Icon name="chat" />
+          <h3>Історія листування</h3>
         </div>
-        {(username || phone) && (
-          <div className="contactLinks">
-            {username && (
-              <a
-                className="directChat"
-                href={"https://t.me/" + username}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={"Відкрити чат у Telegram з @" + username}
-              >
-                <Icon name="telegram" />
-                <span>@{username}</span>
-                <Icon name="up" />
-              </a>
-            )}
-            {phone && (
-              <a href={"tel:" + r.contact} aria-label={"Зателефонувати " + phone}>
-                <Icon name="phone" />
-                {phone}
-              </a>
-            )}
+      ) : (
+        <div className="contactTop">
+          <span className="residentInitials" aria-hidden="true">
+            {initials(name)}
+          </span>
+          <div>
+            <small>Заявник</small>
+            <h3>{name}</h3>
           </div>
-        )}
-      </div>
+          {(username || phone) && (
+            <div className="contactLinks">
+              {username && (
+                <a
+                  className="directChat"
+                  href={"https://t.me/" + username}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={"Відкрити чат у Telegram з @" + username}
+                >
+                  <Icon name="telegram" />
+                  <span>@{username}</span>
+                  <Icon name="up" />
+                </a>
+              )}
+              {phone && (
+                <a href={"tel:" + r.contact} aria-label={"Зателефонувати " + phone}>
+                  <Icon name="phone" />
+                  {phone}
+                </a>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       {q && (
         <div className="questionStatus" aria-live="polite">
           {q.history.length > 0 && (
@@ -283,10 +338,12 @@ function ResidentContact({ r }: { r: Ticket }) {
               {q.question}
             </p>
             {q.answer ? (
-              <p className="residentNote">
+              <p ref={answer} className="residentNote">
                 <b>{name}</b>
                 {q.answer}
               </p>
+            ) : closed ? (
+              <small>Заявку закрито без відповіді</small>
             ) : (
               <small className={q.failed ? "deliveryError" : ""}>
                 <Icon name={q.failed ? "alert" : q.due ? "clock" : "check"} />
@@ -300,7 +357,7 @@ function ResidentContact({ r }: { r: Ticket }) {
           </div>
         </div>
       )}
-      {canAsk && !asking && (
+      {canAsk && !asking && !followup && (
         <button
           className="askResident"
           onClick={() => {
@@ -311,14 +368,15 @@ function ResidentContact({ r }: { r: Ticket }) {
         >
           <Icon name="chat" />
           <span>
-            {q?.failed ? "Повторити запитання" : q?.answer ? "Уточнити ще" : "Запитати через бота"}
+            {q?.failed ? "Повторити запитання" : "Запитати через бота"}
             {!q && <small>Відповідь з’явиться в цій заявці</small>}
           </span>
           <Icon name="arrow" />
         </button>
       )}
-      {canAsk && asking && (
+      {canAsk && (asking || followup) && (
         <form
+          className={followup ? "followup" : undefined}
           onSubmit={async (e) => {
             e.preventDefault();
             if (!question.trim() || pending) return;
@@ -333,32 +391,44 @@ function ResidentContact({ r }: { r: Ticket }) {
           }}
         >
           <label>
-            Запитання через бота
+            {!followup && "Запитання через бота"}
             <textarea
               required
-              autoFocus
+              autoFocus={!followup}
+              aria-label="Запитання через бота"
               name="question"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               maxLength={600}
-              rows={3}
-              placeholder="Наприклад, коли вам зручно зустріти майстра?"
+              rows={followup ? 1 : 3}
+              placeholder={
+                followup ? "Напишіть уточнення…" : "Наприклад, коли вам зручно зустріти майстра?"
+              }
             />
           </label>
-          <div className="contactHint">
-            <small>Відповідь з’явиться тут автоматично.</small>
-            <small>{question.length}/600</small>
+          {!followup && (
+            <div className="contactHint">
+              <small>Відповідь з’явиться тут автоматично.</small>
+              <small>{question.length}/600</small>
+            </div>
+          )}
+          <div className="contactActions">
+            {!followup && (
+              <button type="button" onClick={() => setAsking(false)} disabled={pending}>
+                Скасувати
+              </button>
+            )}
+            <button
+              className="primary"
+              aria-label="Надіслати"
+              title="Надіслати через бота"
+              disabled={pending || !question.trim()}
+            >
+              <Icon name="telegram" />
+              {!followup && "Надіслати"}
+            </button>
           </div>
           {error && <p role="alert">{error}</p>}
-          <div className="contactActions">
-            <button type="button" onClick={() => setAsking(false)} disabled={pending}>
-              Скасувати
-            </button>
-            <button className="primary" disabled={pending || !question.trim()}>
-              <Icon name="telegram" />
-              Надіслати
-            </button>
-          </div>
         </form>
       )}
     </section>

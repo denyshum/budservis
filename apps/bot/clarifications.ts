@@ -1,8 +1,9 @@
 import { GrammyError, InlineKeyboard, type Api } from "grammy";
-import { and, eq, sql, isNull } from "drizzle-orm";
+import { and, eq, sql, isNull, isNotNull } from "drizzle-orm";
 import { db } from "../../db/client";
-import { questions, requests } from "../../db/schema";
+import { questions, requests, telegramChats } from "../../db/schema";
 import { askResident, replyToStaff, residentQuestion } from "../../shared/clarifications";
+import type { residentRequest } from "../../shared/requests";
 import { findTechnician } from "../../shared/staff";
 import { WorkflowError } from "../../shared/errors";
 import {
@@ -15,6 +16,38 @@ import {
   type PrivateContext,
 } from "./ui";
 
+// One exchange per page keeps long conversations within Telegram's message limit.
+export function conversation(
+  ctx: PrivateContext,
+  requestId: number,
+  q: NonNullable<Awaited<ReturnType<typeof residentRequest>>["clarification"]>,
+  index: number,
+  prefix: string,
+  back: string,
+) {
+  const item = q.history[index];
+  if (!item) throw new WorkflowError("NOT_FOUND");
+  const buttons = new InlineKeyboard();
+  if (index > 0) buttons.text("‹ Раніше", prefix + (index - 1));
+  if (index + 1 < q.history.length) buttons.text("Далі ›", prefix + (index + 1));
+  const who = item.author === "dispatcher" ? "Диспетчер" : "Майстер";
+  return card(
+    ctx,
+    "<b>Заявка " +
+      requestNumber(requestId) +
+      " · " +
+      (index + 1) +
+      " з " +
+      q.history.length +
+      "</b>\n\n<b>" +
+      who +
+      "</b>\n" +
+      escapeHtml(item.question) +
+      "\n\n<b>Мешканець</b>\n" +
+      escapeHtml(item.answer),
+    buttons.row().text("‹ До заявки", back),
+  );
+}
 export function clarificationHandlers(chat: PrivateChat) {
   chat.callbackQuery(/^answer:(\d+)$/, async (ctx) => {
     const id = Number(ctx.match[1]);
@@ -37,7 +70,7 @@ export async function saveClarification(
   id: number,
   text: string,
 ) {
-  if (text.length > 600) {
+  if (!text.trim() || text.trim().length > 600) {
     await ctx.reply("Скоротіть повідомлення до 600 символів і надішліть ще раз або натисніть /cancel.");
     return false;
   }
@@ -74,27 +107,37 @@ export async function deliverQuestion(api: Api) {
   if (!q) return false;
   const current = and(eq(questions.id, q.id), isNull(questions.answer));
   const [owner] = await db
-    .select({ tg: requests.residentTelegramId })
+    .select({ tg: requests.residentTelegramId, input: telegramChats.input })
     .from(requests)
     .innerJoin(questions, eq(requests.id, questions.requestId))
-    .where(current);
+    .leftJoin(telegramChats, eq(telegramChats.chatId, requests.residentTelegramId))
+    .where(and(current, isNotNull(requests.telegram)));
   if (!owner) return true;
   const who = q.author === "dispatcher" ? "Диспетчер" : "Майстер";
+  let sent;
   try {
-    await api.sendMessage(
+    const busy = owner.input && owner.input.expires > Date.now();
+    sent = await api.sendMessage(
       Number(owner.tg),
       "💬 <b>" +
         who +
         " уточнює деталі заявки " +
         requestNumber(q.requestId) +
         "</b>\n\n" +
-        escapeHtml(q.question),
+        escapeHtml(q.question) +
+        "\n\n" +
+        (busy
+          ? "Завершіть поточний крок, потім поверніться до цього запитання."
+          : "Напишіть відповідь тут одним повідомленням до 600 символів.") +
+        " Відповідь побачать диспетчер і призначений майстер.",
       {
         parse_mode: "HTML",
-        reply_markup: new InlineKeyboard()
-          .text("Відповісти", "answer:" + q.id)
-          .row()
-          .text("Переглянути заявку", "request:" + q.requestId),
+        reply_markup: busy
+          ? new InlineKeyboard().text("Відповісти на запитання", "answer:" + q.id)
+          : {
+              force_reply: true,
+              input_field_placeholder: "Відповідь до заявки " + requestNumber(q.requestId),
+            },
       },
     );
   } catch (error) {
@@ -109,6 +152,9 @@ export async function deliverQuestion(api: Api) {
       .where(current);
     return true;
   }
-  await db.update(questions).set({ due: null }).where(current);
+  await db
+    .update(questions)
+    .set({ due: null, deliveredAt: new Date(), messageId: sent.message_id })
+    .where(current);
   return true;
 }

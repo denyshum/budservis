@@ -92,6 +92,7 @@ export function workspace(actor: Profile) {
               jobs.map((j) => j.id),
             ),
         tx,
+        actor.id,
       );
       const people = staff
         ? await tx

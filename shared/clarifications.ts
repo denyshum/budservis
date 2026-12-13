@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/client";
 import { requests, questions, works } from "../db/schema";
@@ -49,6 +49,7 @@ export async function residentQuestion(tg: string, questionId: number) {
     .where(
       and(
         eq(requests.residentTelegramId, tg),
+        isNotNull(requests.telegram),
         eq(questions.id, parse(id, questionId)),
         isNull(questions.answer),
       ),
@@ -63,8 +64,64 @@ export async function replyToStaff(tg: string, questionId: number, text: string)
     .update(questions)
     .set({ answer, due: null, failed: false })
     .where(
-      and(eq(questions.id, questionId), eq(questions.requestId, requestId), isNull(questions.answer)),
+      and(
+        eq(questions.id, questionId),
+        eq(questions.requestId, requestId),
+        isNull(questions.answer),
+        sql`exists (select 1 from requests r where r.id = ${questions.requestId} and r.telegram is not null)`,
+      ),
     )
     .returning({ requestId: questions.requestId });
   return found(row);
+}
+
+// The receipt belongs to a particular question, so a late read never clears a newer answer.
+export async function markAnswerRead(user: Profile, requestId: number, questionId: number) {
+  const [allowed] = await db
+    .select({ id: requests.id })
+    .from(requests)
+    .leftJoin(works, eq(works.id, requests.workId))
+    .where(
+      and(
+        eq(requests.id, parse(id, requestId)),
+        user.role === "dispatcher" ? undefined : eq(works.technicianId, user.id),
+      ),
+    );
+  if (!allowed) throw new WorkflowError("FORBIDDEN");
+  await db
+    .update(questions)
+    .set({ seenBy: sql`array_append(${questions.seenBy}, ${user.id}::integer)` })
+    .where(
+      and(
+        eq(questions.requestId, requestId),
+        eq(questions.id, parse(id, questionId)),
+        isNotNull(questions.answer),
+        sql`not (${user.id}::integer = any(${questions.seenBy}))`,
+      ),
+    );
+}
+
+// A native reply identifies the exact message. Plain text needs one recent, unambiguous question.
+export async function answerTarget(tg: string, replyId?: number) {
+  const candidates = await db
+    .select({ id: questions.id, deliveredAt: questions.deliveredAt })
+    .from(questions)
+    .innerJoin(requests, eq(requests.id, questions.requestId))
+    .where(
+      and(
+        eq(requests.residentTelegramId, tg),
+        isNotNull(requests.telegram),
+        isNull(questions.answer),
+        replyId === undefined ? isNotNull(questions.deliveredAt) : eq(questions.messageId, replyId),
+      ),
+    )
+    .limit(2);
+  const target = candidates[0];
+  if (candidates.length > 1) return "multiple";
+  if (
+    !target ||
+    (!replyId && (!target.deliveredAt || Date.now() - target.deliveredAt.getTime() > 30 * 60000))
+  )
+    return;
+  return target.id;
 }
