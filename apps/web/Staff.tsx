@@ -295,7 +295,7 @@ export function Telegram() {
                         minute: "2-digit",
                         timeZone: "Europe/Kyiv",
                       }) +
-                      " за Києвом."
+                      "."
                     : "Код діє 10 хвилин.") + " Нікому його не передавайте."}
             </small>
             <button

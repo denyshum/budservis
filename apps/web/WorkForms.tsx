@@ -165,7 +165,7 @@ export function Editor({
           />
         </label>
         <label>
-          Час за Києвом
+          Час виїзду
           <input type="time" name="time" required defaultValue={edit?.time ?? "10:00"} />
         </label>
       </div>
@@ -349,7 +349,7 @@ export function WorkActions({ job }: { job: Job }) {
                 const iso = k === "from" ? job.outageFrom : job.outageTo;
                 return (
                   <label key={k}>
-                    {k === "from" ? "Початок" : "Кінець"} за Києвом
+                    {k === "from" ? "Початок відключення" : "Кінець відключення"}
                     <input
                       required
                       name={k}
@@ -406,7 +406,7 @@ export function WorkActions({ job }: { job: Job }) {
           )}
           {mode === "revisit" && (
             <label>
-              Новий час за Києвом
+              Дата й час повторного виїзду
               <input
                 required
                 type="datetime-local"

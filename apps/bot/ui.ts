@@ -78,9 +78,7 @@ export function requestProgress(item: Progress, event?: string) {
         "📅 <b>" +
         heading +
         "</b>\n" +
-        (item.scheduledAt
-          ? kyivTime(item.scheduledAt) + " за київським часом."
-          : "Час виїзду уточнюється.")
+        (item.scheduledAt ? kyivTime(item.scheduledAt) : "Час виїзду уточнюється.")
       );
     }
     case "in_progress":
@@ -102,7 +100,7 @@ export function houseProgress(work: { status: WorkStatus; scheduledAt: Date }, e
           : event === "revisit"
             ? "Призначено повторний виїзд"
             : "Заплановано виїзд майстра";
-      return "📅 <b>" + title + "</b>\n" + kyivTime(work.scheduledAt) + " за київським часом.";
+      return "📅 <b>" + title + "</b>\n" + kyivTime(work.scheduledAt);
     }
     case "in_progress":
       return "🛠 <b>Майстер розпочав роботу</b>\nРоботи ще тривають.";

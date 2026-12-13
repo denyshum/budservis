@@ -54,12 +54,12 @@ function Header({ view, exit }: { view: View; exit: () => void }) {
   return (
     <header className={dispatcher ? undefined : "technicianHeader"}>
       <div className="shell">
-        <div className="logo">
+        <a href="/" className="logo" aria-label="Будсервіс · на головну">
           <svg width="32" height="32" viewBox="0 0 42 42" aria-hidden="true">
             <path d="M2 36V18L21 3l19 15v18H27V23a6 6 0 0 0-12 0v13Z" fill="currentColor" />
           </svg>
           Будсервіс
-        </div>
+        </a>
         {dispatcher && (
           <nav aria-label="Розділи кабінету">
             {views
