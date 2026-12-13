@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { db, pool } from "./client";
-import { buildings, entrances, equipment, events, requests, users, works } from "./schema";
+import { buildings, entrances, events, requests, users, works } from "./schema";
 import { hashPassword } from "../apps/api/password";
 
 const now = Date.now();
 const hour = (offset: number) => new Date(now + offset * 3600000);
-const water = { buildingId: 1, entranceId: 1, equipmentId: 1, system: "water" } as const;
-const lift = { buildingId: 2, entranceId: 4, equipmentId: 6, system: "lift" } as const;
-const power = { buildingId: 3, entranceId: 5, equipmentId: 8, system: "electricity" } as const;
+const water = { buildingId: 1, entranceId: 1, system: "water" } as const;
+const lift = { buildingId: 2, entranceId: 4, system: "lift" } as const;
+const power = { buildingId: 3, entranceId: 5, system: "electricity" } as const;
 const result = "Замінено реле освітлення, перевірено роботу датчика.";
 
 async function seed() {
@@ -35,18 +35,6 @@ async function seed() {
     await tx.insert(entrances).values([1, 2, 3].flatMap(buildingId =>
       [1, 2].map(number => ({ id: (buildingId - 1) * 2 + number, buildingId, number }))
     )).onConflictDoNothing({ target: entrances.id });
-    await tx.insert(equipment).values([
-      { id: 1, buildingId: 1, entranceId: 1, system: "water", name: "Водяний насос" },
-      { id: 2, buildingId: 1, entranceId: 2, system: "lift", name: "Пасажирський ліфт" },
-      { id: 3, buildingId: 1, system: "heating", name: "Тепловий пункт" },
-      { id: 4, buildingId: 1, entranceId: 2, system: "sewage", name: "Стояк" },
-      { id: 5, buildingId: 2, entranceId: 3, system: "lift", name: "Ліфт №1" },
-      { id: 6, buildingId: 2, entranceId: 4, system: "lift", name: "Ліфт №2" },
-      { id: 7, buildingId: 2, system: "water", name: "Водомірний вузол" },
-      { id: 8, buildingId: 3, entranceId: 5, system: "electricity", name: "Щит освітлення" },
-      { id: 9, buildingId: 3, entranceId: 6, system: "heating", name: "Теплолічильник" },
-      { id: 10, buildingId: 3, system: "sewage", name: "Колектор" },
-    ]).onConflictDoNothing({ target: equipment.id });
     await tx.insert(works).values([
       { id: 1, ...water, technicianId: 2, title: "Діагностика насоса", publicTitle: "Перевірка водопостачання",
         scheduledAt: hour(24), outageFrom: hour(24), outageTo: hour(26) },
@@ -60,7 +48,7 @@ async function seed() {
       { id: 2, ...water, workId: 1, residentTelegramId: "900000002", description: "На верхніх поверхах майже немає води." },
       { id: 3, ...lift, workId: 2, residentTelegramId: "900000003", description: "Ліфт не реагує на виклик." },
       { id: 4, ...power, workId: 3, residentTelegramId: "900000004", description: "Не вмикається світло." },
-      { id: 5, buildingId: 3, entranceId: 6, system: "heating" as const, equipmentId: 9,
+      { id: 5, buildingId: 3, entranceId: 6, system: "heating" as const,
         residentTelegramId: "900000005", description: "Пошкоджено дисплей лічильника." },
     ].map(row => ({ ...row, createdAt: hour(-8) }))).onConflictDoNothing({ target: requests.id });
     await tx.insert(events).values([

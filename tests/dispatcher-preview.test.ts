@@ -3,11 +3,10 @@ import assert from "node:assert/strict";
 import { unpack, matchFor, day, instant, localInput, type Snapshot } from "../apps/web/tickets";
 import { matches, compare, emptySearch, none } from "../apps/web/Filters";
 const date = day() + "T10:00:00Z";
-const target = { buildingId: 2, entranceId: 4, equipmentId: 6, system: "lift" };
+const target = { buildingId: 2, entranceId: 4, system: "lift" };
 const data = {
   homes: [{ id: 2, address: "пров. Сонячних Дахів, 7" }],
   entries: [{ id: 4, number: 2 }],
-  assets: [{ id: 6, name: "Ліфт №2" }],
   people: [{ id: 3, name: "Анна Кленова" }],
   jobs: [
     { ...target, id: 102, title: "Ремонт", status: "in_progress", scheduledAt: date, technicianId: 3 },

@@ -11,7 +11,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../../db/client";
 import { telegramChats, type TelegramInput } from "../../db/schema";
 import { statusLabels, systemLabels, type System, type WorkStatus } from "../../shared/domain";
-import { buildingAssets, listBuildings } from "../../shared/workflow";
+import { buildingEntrances, listBuildings } from "../../shared/workflow";
 
 export type PrivateContext = ChatTypeContext<Context, "private">;
 export type PrivateChat = Composer<PrivateContext>;
@@ -44,17 +44,58 @@ export function mainKeyboard(technician: boolean) {
 
 const kyiv = new Intl.DateTimeFormat("uk-UA", {
   timeZone: "Europe/Kyiv",
-  dateStyle: "medium",
-  timeStyle: "short",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
 });
 export const kyivTime = (time: Date) => kyiv.format(time);
 export const entranceLabel = (number: number) => "Під’їзд №" + number;
 export const requestNumber = (id: number) => "З-" + id;
-export function visit(item: { status: WorkStatus | "submitted"; scheduledAt: Date | null }) {
-  if (item.status === "submitted") return "Подано";
+type Progress = { status: WorkStatus | "submitted"; scheduledAt: Date | null };
+export function visit(item: Progress) {
+  if (item.status === "submitted") return "Подано · очікує на розгляд диспетчера";
   const label = statusLabels[item.status];
   if (item.status === "revisit_requested") return label + "\nНовий час виїзду уточнюється.";
-  return item.scheduledAt ? label + "\nВиїзд · " + kyivTime(item.scheduledAt) : label;
+  if (item.status === "scheduled" && item.scheduledAt)
+    return "Виїзд майстра · " + kyivTime(item.scheduledAt);
+  return label;
+}
+
+export function requestProgress(item: Progress, event?: string) {
+  switch (item.status) {
+    case "submitted":
+      return "📨 <b>Заявку отримано</b>\nДиспетчер розгляне ваше звернення. Коли призначать майстра, тут з’явиться час виїзду.";
+    case "scheduled": {
+      const heading =
+        event === "revisit"
+          ? "Заплановано повторний виїзд"
+          : event === "schedule"
+            ? "Час виїзду змінено"
+            : "Заплановано виїзд майстра";
+      return (
+        "📅 <b>" +
+        heading +
+        "</b>\n" +
+        (item.scheduledAt
+          ? kyivTime(item.scheduledAt) + " за київським часом."
+          : "Час виїзду уточнюється.")
+      );
+    }
+    case "in_progress":
+      return "🛠 <b>Майстер розпочав роботу</b>\nПісля виконання диспетчер перевірить результат.";
+    case "in_review":
+      return "🔎 <b>Робота на перевірці</b>\nМайстер передав результат диспетчеру. Далі він закриє заявку або призначить повторний виїзд.";
+    case "revisit_requested":
+      return "📅 <b>Потрібен повторний виїзд</b>\nНовий час виїзду уточнюється. Повторно подавати заявку не потрібно.";
+    case "completed":
+      return "✅ <b>Роботу завершено</b>\nДиспетчер підтвердив виконання роботи. Якщо проблема залишилася, подайте нову заявку.";
+  }
+}
+export function requestSummary(description: string, length = 100) {
+  const text = Array.from(description.replace(/\s+/g, " ").trim());
+  return escapeHtml(text.slice(0, length).join("")) + (text.length > length ? "…" : "");
 }
 export function outageLine(status: WorkStatus, from?: Date | null, to?: Date | null) {
   if (status === "completed" || !from || !to || +to <= Date.now()) return "";
@@ -132,9 +173,9 @@ export async function chooseEntrance(
   page?: string,
   back = "menu",
 ) {
-  const assets = await buildingAssets(buildingId);
+  const directory = await buildingEntrances(buildingId);
   const building = (await listBuildings()).find((b) => b.id === buildingId)!;
-  const entrances = pageOf(assets.entrances, page, callback + ":page");
+  const entrances = pageOf(directory.entrances, page, callback + ":page");
   const keyboard = new InlineKeyboard();
   for (const entrance of entrances.items)
     keyboard.text(entranceLabel(entrance.number), callback + ":" + entrance.id).row();
@@ -151,18 +192,14 @@ export async function targetLabels(target: {
   buildingId: number | null;
   entranceId: number | null;
   system?: System | null;
-  equipmentId?: number | null;
 }) {
   const building =
     target.buildingId && (await listBuildings()).find((item) => item.id === target.buildingId);
-  const assets =
-    building && (target.entranceId || target.equipmentId) ? await buildingAssets(building.id) : null;
-  const entrance = assets?.entrances.find((item) => item.id === target.entranceId);
-  const equipment = assets?.equipment.find((item) => item.id === target.equipmentId);
+  const directory = building && target.entranceId ? await buildingEntrances(building.id) : null;
+  const entrance = directory?.entrances.find((item) => item.id === target.entranceId);
   return {
     address: building ? escapeHtml(building.address) : null,
     entrance: entrance ? entranceLabel(entrance.number) : null,
     system: target.system ? systemLabels[target.system] : null,
-    equipment: equipment ? escapeHtml(equipment.name) : null,
   };
 }

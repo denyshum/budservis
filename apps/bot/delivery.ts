@@ -1,11 +1,27 @@
 import { GrammyError, InlineKeyboard, type Api } from "grammy";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../../db/client";
-import { telegramQueue, telegramChats, events, works, buildings, requests } from "../../db/schema";
+import {
+  telegramQueue,
+  telegramChats,
+  events,
+  works,
+  buildings,
+  requests,
+  entrances,
+} from "../../db/schema";
 import { findTechnician } from "../../shared/staff";
 import { residentLocation } from "../../shared/requests";
 import { systemLabels } from "../../shared/domain";
-import { escapeHtml, visit, outageLine } from "./ui";
+import {
+  escapeHtml,
+  visit,
+  outageLine,
+  entranceLabel,
+  requestProgress,
+  requestSummary,
+  requestNumber,
+} from "./ui";
 
 type Job = typeof telegramQueue.$inferSelect;
 
@@ -27,38 +43,62 @@ async function notification(job: Job) {
   switch (job.topic) {
     case "requests": {
       const own = await db
-        .select({ id: requests.id })
+        .select({
+          id: requests.id,
+          description: requests.description,
+          entrance: entrances.number,
+          system: requests.system,
+        })
         .from(requests)
+        .leftJoin(entrances, eq(entrances.id, requests.entranceId))
         .where(and(eq(requests.workId, work.id), eq(requests.residentTelegramId, job.chatId)))
         .orderBy(requests.id);
       if (!own.length) return;
-      heading = own.length === 1 ? "Заявка З-" + own[0]!.id : "Ваші заявки · " + own.length;
-      detail = systemLabels[work.system] + "\n" + info;
+      const lines = [requestProgress(work, event.type), "📍 " + escapeHtml(address)];
+      for (const r of own.slice(0, 3)) {
+        const name = [
+          "Заявка " + requestNumber(r.id),
+          systemLabels[r.system],
+          r.entrance && entranceLabel(r.entrance),
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        lines.push("<b>" + name + "</b>\n«" + requestSummary(r.description) + "»");
+      }
+      if (own.length > 3) lines.push("Решта заявок — у розділі «Мої заявки».");
       keyboard.text(
         own.length === 1 ? "Переглянути заявку" : "Мої заявки",
         own.length === 1 ? "request:" + own[0]!.id : "requests:0",
       );
-      break;
+      if (work.status === "completed") keyboard.row().text("Подати нову заявку", "report");
+      return { text: lines.join("\n\n"), keyboard };
     }
     case "job": {
       const tech = await findTechnician(job.chatId);
       if (!tech) return;
       if (tech.id !== work.technicianId) {
         return {
-          text: "Роботу Р-" + work.id + " передано іншому майстру.",
+          text:
+            "Роботу Р-" +
+            work.id +
+            " передано іншому майстру. Вам більше не потрібно виїжджати за цією заявкою.",
           keyboard: keyboard.text("Мої роботи", "works:0"),
         };
       }
       if (event.type !== "complete" && work.status !== "scheduled") return;
       heading =
         (event.type === "revisit"
-          ? "Повторний виїзд"
+          ? "📅 Вам призначено повторний виїзд"
           : event.type === "complete"
-            ? "Диспетчер підтвердив виконання"
-            : "Ваше призначення") +
+            ? "✅ Диспетчер прийняв роботу"
+            : "📅 Вам призначено роботу") +
         " · Р-" +
         work.id;
-      detail = escapeHtml(work.title) + "\n" + info;
+      detail =
+        escapeHtml(work.title) +
+        (work.status === "completed"
+          ? "\nДякуємо! Роботу закрито."
+          : "\n" + info + "\n\nНа місці відкрийте картку й натисніть «Почати роботу».");
       if (event.type === "revisit" && event.note) detail += "\n" + escapeHtml(event.note);
       keyboard.text("Відкрити роботу", "work:" + work.id);
       break;
@@ -71,7 +111,7 @@ async function notification(job: Job) {
         (location.entranceId && work.entranceId && location.entranceId !== work.entranceId)
       )
         return;
-      heading = "Оголошення в будинку";
+      heading = "🏠 Роботи у вашому будинку";
       detail = [
         escapeHtml(work.publicTitle),
         info,

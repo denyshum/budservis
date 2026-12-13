@@ -315,11 +315,6 @@ textarea {
   overflow-wrap: anywhere;
   min-width: 0;
 }
-.equipment {
-  font-size: 14px;
-  color: #475c51;
-  margin-bottom: 16px;
-}
 .s5 {
   --tone: #8c3716;
   --pale: #ffe6db;
@@ -499,12 +494,8 @@ textarea {
   font-weight: 500;
   line-height: 1.45;
 }
-.editor > p.fieldHint,
-.inheritedAsset {
+.editor > p.fieldHint {
   margin-top: 8px;
-}
-.inheritedAsset strong {
-  display: block;
 }
 .publication {
   display: grid;
@@ -608,4 +599,86 @@ textarea {
   }
 }
 
-.copyCommand { display: block; color: var(--accent); font-size: 14px; font-weight: 700; min-height: 40px; text-decoration: underline; text-underline-offset: 3px; }
+dialog.telegramDialog {
+  width: min(470px, calc(100vw - 24px));
+  margin: auto;
+  height: fit-content;
+  max-height: 92dvh;
+  border-radius: 22px;
+}
+.telegramDialog .details {
+  --pad: clamp(16px, 5vw, 26px);
+}
+.telegramDialog .topline {
+  min-height: 0;
+  padding-block: 12px 2px;
+  font-size: clamp(16px, 5vw, 19px);
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+.telegramDialog .back {
+  order: 3;
+  margin: 0 -8px 0 0;
+  width: 40px;
+}
+.telegramDialog .back svg {
+  display: block;
+}
+.telegramDialog .back:after {
+  content: none;
+}
+.telegramDialog .telegramSetup {
+  padding-block: 4px 24px;
+  display: grid;
+  gap: 18px;
+  font-size: 14px;
+  color: #486059;
+}
+.telegramSetup h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 16px;
+  color: #153830;
+}
+.telegramSetup .linkStep {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.telegramSetup .linkStep + .linkStep {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.telegramSetup small {
+  font-size: 13px;
+}
+.telegramSetup code {
+  margin: 3px 0;
+  font-size: 14px;
+  padding: 12px;
+  color: #133d31;
+}
+.telegramSetup :is(.primary, .outline) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  margin-top: 6px;
+  font-size: 14px;
+  min-height: 46px;
+  padding: 8px 10px;
+  font-weight: 750;
+}
+.telegramSetup strong,
+.telegramSetup h3 svg {
+  color: var(--accent);
+}
+.telegramSetup [role="alert"] {
+  color: #a43821;
+}
+.telegramSetup svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}

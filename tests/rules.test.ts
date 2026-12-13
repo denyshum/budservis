@@ -42,14 +42,13 @@ test("Майстер записує причину, новий час визна
   assert.equal(nextStatus(pending, dispatcher, revisit, new Date(1000)), "scheduled");
 });
 
-test("Схожість за обладнанням, під’їздом та системою будинку", () => {
-  const request = { buildingId: 1, entranceId: 2, equipmentId: 4, system: "lift" } as const;
+test("Схожість за адресою, під’їздом і системою", () => {
+  const request = { buildingId: 1, entranceId: 2, system: "lift" } as const;
   const candidate = { ...request, status: "scheduled" } as const;
-  assert.equal(similarity(request, candidate), 3);
-  assert.equal(similarity(request, { ...candidate, equipmentId: null }), 2);
-  assert.equal(similarity(request, { ...candidate, entranceId: null, equipmentId: null }), 1);
+  assert.equal(similarity(request, candidate), 2);
+  assert.equal(similarity(request, { ...candidate, entranceId: null }), 1);
   for (const mismatch of [{ status: "completed" }, { buildingId: 2 }, { system: "water" },
-    { entranceId: 3 }, { equipmentId: 6 }] as const) {
+    { entranceId: 3 }] as const) {
     assert.equal(similarity(request, { ...candidate, ...mismatch }), 0);
   }
 });

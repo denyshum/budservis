@@ -253,7 +253,6 @@ function Details({ r, after }: { r: Ticket; after: () => void }) {
             <p className="message">{r.detail}</p>
           </>
         )}
-        {r.asset && <p className="equipment">Обладнання · {r.asset}</p>}
 
         {linked ? (
           <div className="success" role="status">
@@ -291,11 +290,9 @@ function Details({ r, after }: { r: Ticket; after: () => void }) {
                   {matches.map(({ job, score }) => (
                     <div key={job.id} className="option">
                       <p>
-                        Збігаються адреса й система
-                        {score >= 2 && r.entrance && r.entrance === job.entrance
-                          ? ", під’їзд №" + r.entrance
-                          : ""}
-                        {score === 3 ? " та обладнання — " + r.asset : ""}.
+                        {score === 2
+                          ? "Збігаються адреса, система й під’їзд №" + r.entrance + "."
+                          : "Збігаються адреса й система."}
                       </p>
                       <JobInfo job={job} />
                       <button className="primary" disabled={pending} onClick={() => attach(job)}>
@@ -459,7 +456,6 @@ function JobDetail({ job }: { job: Job }) {
             <Icon name="pin" />
             {fullAddress(job)}
           </p>
-          {job.asset && <small>{job.asset}</small>}
         </div>
         <Drawing system={job.system} />
       </div>
@@ -593,6 +589,7 @@ function Modal({ panel, after }: { panel: Panel; after: () => void }) {
   return (
     <dialog
       ref={ref}
+      className={panel.kind === "telegram" ? "telegramDialog" : undefined}
       aria-label={title}
       onCancel={close}
       onClick={(e) => {

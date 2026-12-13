@@ -59,17 +59,15 @@ export function instant(value: string) {
 }
 
 export function unpack(data: Snapshot) {
-  const { user, people, homes, entries, assets } = data;
+  const { user, people, homes, entries } = data;
   const address = new Map(homes.map((h) => [h.id, h.address]));
   const entrance = new Map(entries.map((e) => [e.id, e.number]));
-  const equipment = new Map(assets.map((e) => [e.id, e.name]));
   const techs = new Map(people.map((p) => [p.id, p.name]));
-  function target(t: { buildingId: number; entranceId: number | null; equipmentId: number | null }) {
+  function target(t: { buildingId: number; entranceId: number | null }) {
     return {
       home: t.buildingId,
       address: address.get(t.buildingId)!,
       entrance: t.entranceId ? entrance.get(t.entranceId) : null,
-      asset: t.equipmentId ? equipment.get(t.equipmentId) : null,
     };
   }
   const jobs = data.jobs.map((j) => ({
@@ -92,7 +90,7 @@ export function unpack(data: Snapshot) {
         .slice(0, 86) || r.description.slice(0, 86),
     detail: r.description,
   }));
-  return { user, homes, people, entries, assets, jobs, items };
+  return { user, homes, people, entries, jobs, items };
 }
 export type Data = ReturnType<typeof unpack>;
 export type Job = Data["jobs"][number];

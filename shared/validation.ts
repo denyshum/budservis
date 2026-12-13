@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { db } from "../db/client";
-import { buildings, entrances, equipment } from "../db/schema";
+import { buildings, entrances } from "../db/schema";
 import { systems, type Profile } from "./domain";
 import { WorkflowError } from "./errors";
 
@@ -11,7 +11,7 @@ export const pathId = z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(id);
 export const note = z.string().trim().min(1).max(2000);
 export const target = {
   buildingId: id, system: z.enum(systems),
-  entranceId: id.nullish(), equipmentId: id.nullish(),
+  entranceId: id.nullish(),
 };
 
 export function parse<T>(schema: z.ZodType<T>, input: unknown): T {
@@ -31,10 +31,10 @@ export function found<T>(row: T | undefined): T {
 
 // Drafts may still lack a building or system. Resolve the entrance again on submission.
 export async function resolveEntrance(tx: Tx, fields: {
-  buildingId?: number | null; system?: string | null;
-  entranceId?: number | null; equipmentId?: number | null;
+  buildingId?: number | null;
+  entranceId?: number | null;
 }) {
-  const { buildingId, system, entranceId, equipmentId } = fields;
+  const { buildingId, entranceId } = fields;
   if (buildingId && !(await tx.select({ id: buildings.id }).from(buildings)
     .where(eq(buildings.id, buildingId))).length) {
     throw new WorkflowError("INVALID_INPUT", "Виберіть наявний будинок.");
@@ -43,11 +43,5 @@ export async function resolveEntrance(tx: Tx, fields: {
     .where(and(eq(entrances.id, entranceId), eq(entrances.buildingId, buildingId)))).length)) {
     throw new WorkflowError("INVALID_INPUT", "Під’їзд не належить будинку.");
   }
-  if (!equipmentId) return entranceId ?? null;
-  const [asset] = await tx.select().from(equipment).where(eq(equipment.id, equipmentId));
-  if (!asset || asset.buildingId !== buildingId || asset.system !== system ||
-    (asset.entranceId && entranceId && asset.entranceId !== entranceId)) {
-    throw new WorkflowError("INVALID_INPUT", "Перевірте будинок, систему й під’їзд обладнання.");
-  }
-  return asset.entranceId ?? entranceId ?? null;
+  return entranceId ?? null;
 }

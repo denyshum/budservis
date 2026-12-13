@@ -165,7 +165,6 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
     if (resident === alice) await resident.press("Продовжити");
     await resident.press("Ліфт");
 
-    await resident.press("Пасажирський ліфт");
     assert.match(resident.last.message.text, /Опишіть проблему/);
     bot.restart();
     assert.match(await resident.say(description), new RegExp(description));
@@ -187,14 +186,16 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
   for (const id of requests) {
     const request = await dispatch(`requests/${id}`);
     assert.equal(request.entranceId, 2);
-    assert.equal(request.equipmentId, 2);
   }
 
   const future = (hours: number) => new Date(Date.now() + hours * 3600000).toISOString();
   const kyiv = new Intl.DateTimeFormat("uk-UA", {
     timeZone: "Europe/Kyiv",
-    dateStyle: "medium",
-    timeStyle: "short",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
   });
   const scheduledAt = future(24);
   const title = "Діагностика ліфта · внутрішня назва";
@@ -203,7 +204,7 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
     "works",
     {
       buildingId: 1,
-      equipmentId: 2,
+      entranceId: 2,
       system: "lift",
       technicianId: 2,
       title,
@@ -245,7 +246,7 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
   assert.ok((await alice.say("Мої заявки")).includes(kyiv.format(new Date(scheduledAt))));
   assert.match(await alice.press(`З-${first}`), /між поверхами/);
 
-  assert.match(await tech.say("/works"), /Отримайте код/);
+  assert.match(await tech.say("/works"), /Скопіюйте команду/);
   const { code } = await master("auth/telegram-code", {}, 201);
   assert.match(await tech.say("/link " + code), /Профіль прив’язано/);
   assert.match(await tech.say("Мої роботи"), new RegExp(title));
@@ -288,10 +289,18 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
   await tech.say("Мої роботи");
   await tech.press(`Р-${work.id}`);
   await tech.press("Почати роботу");
+  const started = await bot.flush();
+  assert.equal(started.length, 2);
+  assert.ok(started.every((m) => m.text.includes("Майстер розпочав роботу")));
   await tech.press("Передати на перевірку");
   const result = "Замінено датчик дверей";
   assert.match(await tech.say(result, tech.last), /На перевірці/);
   assert.equal((await dispatch(path)).result, result);
+  const review = await bot.flush();
+  assert.equal(review.length, 2);
+  assert.ok(
+    review.every((m) => m.text.includes("передав результат диспетчеру") && !m.text.includes(result)),
+  );
   await dispatch(`${path}/actions`, { type: "complete" });
   const final = await bot.flush();
   assert.equal(final.length, 3);
@@ -300,14 +309,21 @@ export async function testTelegramWorkflows(dispatch: Api, master: Api) {
     [second, 920000002],
   ] as const) {
     const message = final.find((m) => m.chat.id === owner)!;
+    assert.ok(message.text.includes(id === first ? "між поверхами" : "не реагує"));
+    assert.ok(!message.text.includes(id === first ? "не реагує" : "між поверхами"));
+    assert.match(message.text, /Диспетчер підтвердив/);
+    assert.ok(!message.text.includes(kyiv.format(new Date(newTime))));
     assert.ok(
       message.text.includes("З-" + id) &&
-        message.text.includes("Завершено") &&
+        message.text.includes("Роботу завершено") &&
         !message.text.includes(result),
     );
   }
   assert.match(await alice.say("Мої заявки"), /Завершено/);
   assert.match(await bob.say("Мої заявки"), /Завершено/);
+  const closed = await bob.press("З-" + second);
+  assert.match(closed, /подайте нову заявку/);
+  assert.ok(!closed.includes(kyiv.format(new Date(newTime))));
   assert.equal((await bot.flush()).length, 0);
   console.log(
     "OK · grammY, відновлення чернетки, двоє мешканців, перепризначення, повторний виїзд і завершення через HTTP.",

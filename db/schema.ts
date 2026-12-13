@@ -63,20 +63,9 @@ const location = () => ({
   system: system().notNull(),
 });
 
-export const equipment = pgTable("equipment", {
-  id: id(),
-  ...location(),
-  name: text().notNull(),
-}, t => [
-  foreignKey({ columns: [t.buildingId, t.entranceId], foreignColumns: [entrances.buildingId, entrances.id] }),
-  unique().on(t.buildingId, t.system, t.id),
-]);
-
-const target = () => ({ ...location(), equipmentId: integer("equipment_id") });
-
 export const works = pgTable("works", {
   id: id(),
-  ...target(),
+  ...location(),
   title: text().notNull(),
   technicianId: integer("technician_id").notNull().references(() => users.id),
   scheduledAt: time("scheduled_at").notNull(),
@@ -88,7 +77,6 @@ export const works = pgTable("works", {
   outageTo: time("outage_to"),
 }, t => [
   foreignKey({ columns: [t.buildingId, t.entranceId], foreignColumns: [entrances.buildingId, entrances.id] }),
-  foreignKey({ columns: [t.buildingId, t.system, t.equipmentId], foreignColumns: [equipment.buildingId, equipment.system, equipment.id] }),
   unique().on(t.buildingId, t.system, t.id),
   check("outage_interval", sql`(${t.outageFrom} is null and ${t.outageTo} is null) or
     (${t.outageFrom} is not null and ${t.outageTo} is not null and ${t.outageTo} > ${t.outageFrom})`),
@@ -103,24 +91,21 @@ export const drafts = pgTable("request_drafts", {
   buildingId: integer("building_id").references(() => buildings.id),
   entranceId: integer("entrance_id"),
   system: system(),
-  equipmentId: integer("equipment_id"),
   description: text(),
   updatedAt: time("updated_at").notNull().defaultNow(),
 }, t => [
   foreignKey({ columns: [t.buildingId, t.entranceId], foreignColumns: [entrances.buildingId, entrances.id] }),
-  foreignKey({ columns: [t.buildingId, t.system, t.equipmentId], foreignColumns: [equipment.buildingId, equipment.system, equipment.id] }),
 ]);
 
 export const requests = pgTable("requests", {
   id: id(),
-  ...target(),
+  ...location(),
   residentTelegramId: text("resident_telegram_id").notNull(),
   description: text().notNull(),
   createdAt: time("created_at").notNull().defaultNow(),
   workId: integer("work_id"),
 }, t => [
   foreignKey({ columns: [t.buildingId, t.entranceId], foreignColumns: [entrances.buildingId, entrances.id] }),
-  foreignKey({ columns: [t.buildingId, t.system, t.equipmentId], foreignColumns: [equipment.buildingId, equipment.system, equipment.id] }),
   foreignKey({ columns: [t.buildingId, t.system, t.workId], foreignColumns: [works.buildingId, works.system, works.id] }),
   index("requests_by_work").on(t.workId),
   index("requests_by_resident").on(t.residentTelegramId, t.createdAt),

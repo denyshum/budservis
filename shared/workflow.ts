@@ -11,7 +11,7 @@ import { dispatcher, found, id, note, parse, resolveEntrance, target, type Tx } 
 
 export { WorkflowError } from "./errors";
 export {
-  listBuildings, buildingAssets, createDraft, getDraft, updateDraft, deleteDraft, submitDraft,
+  listBuildings, buildingEntrances, createDraft, getDraft, updateDraft, deleteDraft, submitDraft,
   residentLocation, saveResidentLocation, residentRequests, residentRequest, staffRequests, staffRequest,
 } from "./requests";
 
@@ -61,7 +61,7 @@ export async function similarWorks(user: Profile, requestId: number) {
   const request = await staffRequest(user, requestId);
   const candidates = await db.select({
     id: works.id, title: works.title, status: works.status, scheduledAt: works.scheduledAt,
-    buildingId: works.buildingId, system: works.system, entranceId: works.entranceId, equipmentId: works.equipmentId,
+    buildingId: works.buildingId, system: works.system, entranceId: works.entranceId,
   }).from(works).where(and(eq(works.buildingId, request.buildingId),
     eq(works.system, request.system), ne(works.status, "completed")))
     .orderBy(works.scheduledAt, works.id);

@@ -17,7 +17,7 @@ export function Editor({
   submit: (id: number) => void;
   cancel: () => void;
 }) {
-  const { homes, entries, assets, people, write, pending } = useDesk();
+  const { homes, entries, people, write, pending } = useDesk();
   const edit = base && "stage" in base ? base : null;
   const ticket = base && "detail" in base ? base : null;
   const [home, setHome] = useState(base?.home ?? initialHome ?? homes[0]?.id);
@@ -26,12 +26,6 @@ export function Editor({
   const [error, report] = useState("");
   const available = people.filter(
     (p) => p.id === edit?.technicianId || (p.available && p.specialties.includes(system)),
-  );
-  const equipment = assets.filter(
-    (asset) =>
-      asset.buildingId === home &&
-      asset.system === system &&
-      (!entrance || asset.entranceId === null || asset.entranceId === entrance),
   );
   const ticketLocation = ticket
     ? [ticket.address, ticket.entrance && "під’їзд №" + ticket.entrance, systems[ticket.system].name]
@@ -65,7 +59,6 @@ export function Editor({
               buildingId: home,
               entranceId: entrance || null,
               system,
-              equipmentId: base?.equipmentId ?? (Number(get("asset")) || null),
               requestIds: ticket ? [ticket.id] : [],
             });
             submit(job.id);
@@ -133,35 +126,6 @@ export function Editor({
             </label>
           </div>
         </>
-      )}
-      {ticket?.asset ? (
-        <p className="inheritedAsset">
-          <strong>Обладнання із заявки</strong> {ticket.asset}
-        </p>
-      ) : (
-        !edit && (
-          <label>
-            <span>
-              Обладнання <span className="fieldHint">· необов’язково</span>
-            </span>
-            <select
-              key={JSON.stringify([home, entrance, system])}
-              name="asset"
-              disabled={!equipment.length}
-            >
-              <option value="">{equipment.length ? "Без уточнення" : "Немає в довіднику"}</option>
-              {equipment.map((asset) => (
-                <option key={asset.id} value={asset.id}>
-                  {asset.name}
-                  {asset.entranceId
-                    ? " · під’їзд №" + entries.find((entry) => entry.id === asset.entranceId)?.number
-                    : " · спільне для будинку"}
-                </option>
-              ))}
-            </select>
-            <span className="fieldHint">Довідник обладнання за будинком, системою та під’їздом.</span>
-          </label>
-        )
       )}
       <label>
         Майстер

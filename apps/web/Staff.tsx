@@ -210,71 +210,117 @@ export function PersonDetail({ id }: { id?: number }) {
   );
 }
 
+type LinkToken = { code: string; expiresAt: string };
+
 export function Telegram() {
   const { user, write, pending } = useDesk();
-  const [token, set] = useState<{ code: string; expiresAt: string }>();
+  const [token, setToken] = useState<LinkToken>();
   const [error, report] = useState("");
   const [copied, setCopied] = useState(false);
+  const [expired, setExpired] = useState(false);
+
+  useEffect(() => {
+    if (!token) return;
+    const timer = setTimeout(
+      () => {
+        setExpired(true);
+        setCopied(false);
+        report("");
+      },
+      Math.max(0, Date.parse(token.expiresAt) - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [token]);
+
+  async function copyCommand() {
+    report("");
+    setCopied(false);
+    let current = token;
+    if (!current || Date.parse(current.expiresAt) <= Date.now()) {
+      try {
+        current = await write<LinkToken>("auth/telegram-code", {});
+        setToken(current);
+        setExpired(false);
+      } catch (e) {
+        report(problem(e));
+        return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText("/link " + current.code);
+      setCopied(true);
+    } catch {
+      report("Не вдалося скопіювати автоматично. Виділіть команду вище й скопіюйте її вручну.");
+    }
+  }
+
   const openBot = telegramBotUrl && (
     <a
-      className="outline telegram-open"
+      className={(user.linked || copied ? "primary" : "outline") + " telegram-open"}
       href={user.linked ? telegramBotUrl + "?start=works" : telegramBotUrl}
       target="_blank"
       rel="noopener noreferrer"
     >
-      Відкрити бота
+      <Icon name="telegram" />
+      {user.linked ? "Мої роботи в Telegram" : "Відкрити бота"}
     </a>
   );
   return (
-    <section className="body">
+    <section className="body telegramSetup">
       {user.linked ? (
         <>
-          <h3>Telegram підключено</h3>
-          {openBot && <div className="actions">{openBot}</div>}
+          <h3 role="status">
+            <Icon name="check" />
+            Telegram підключено
+          </h3>
+          <p>
+            Відкрийте «Мої роботи» в боті, щоб переглянути виїзди, почати роботу або надіслати результат
+            диспетчеру.
+          </p>
+          {openBot}
         </>
       ) : (
         <>
-          <p>
-            Надішліть команду в приватному чаті з ботом «Будсервісу». Код діє 10 хвилин. Не пересилайте
-            його іншим людям.
-          </p>
-          {token && (
-            <>
-              <code>/link {token.code}</code>
-              <small>Дійсний до {displayTime(token.expiresAt)}</small>
-              <button
-                type="button"
-                className="copyCommand"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText("/link " + token.code);
-                    setCopied(true);
-                    report("");
-                  } catch {
-                    report("Виділіть команду вище й скопіюйте її вручну.");
-                  }
-                }}
-              >
-                {copied ? "Команду скопійовано" : "Скопіювати команду"}
-              </button>
-            </>
-          )}
-          {error && <p role="alert">{error}</p>}
-          <div className="actions">
+          <p>Отримуйте призначення й повідомлення про зміни часу виїзду прямо в Telegram.</p>
+          <div className="linkStep">
+            <h3>Скопіюйте команду</h3>
+            {token && !expired && <code>/link {token.code}</code>}
+            <small>
+              {expired
+                ? "Час дії коду минув. Отримайте нову команду."
+                : (token
+                    ? "Код діє до " +
+                      new Date(token.expiresAt).toLocaleTimeString("uk-UA", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        timeZone: "Europe/Kyiv",
+                      }) +
+                      " за Києвом."
+                    : "Код діє 10 хвилин.") + " Нікому його не передавайте."}
+            </small>
             <button
-              className="primary"
+              type="button"
+              className={copied ? "outline" : "primary"}
               disabled={pending}
-              onClick={async () => {
-                try {
-                  setCopied(false);
-                  set(await write("auth/telegram-code", {}));
-                } catch (e) {
-                  report(problem(e));
-                }
-              }}
+              onClick={copyCommand}
             >
-              {token ? "Замінити код" : "Отримати код"}
+              <Icon name={copied ? "check" : "copy"} />
+              {pending
+                ? "Отримуємо команду…"
+                : copied
+                  ? "Скопіювати ще раз"
+                  : token && !expired
+                    ? "Скопіювати команду"
+                    : "Отримати й скопіювати команду"}
             </button>
+            {error && <p role="alert">{error}</p>}
+          </div>
+          <div className="linkStep">
+            <h3>Надішліть її боту «Будсервісу»</h3>
+            <p aria-live="polite">
+              {copied && <strong>Команду скопійовано. </strong>}Відкрийте чат, вставте команду та
+              надішліть. Якщо бачите кнопку «Розпочати», спершу натисніть її.
+            </p>
             {openBot}
           </div>
         </>

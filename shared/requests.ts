@@ -1,7 +1,7 @@
 import { and, desc, eq, getTableColumns, isNull, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/client";
-import { buildings, drafts, entrances, equipment, requests, residentLocations, works } from "../db/schema";
+import { buildings, drafts, entrances, requests, residentLocations, works } from "../db/schema";
 import type { Profile } from "./domain";
 import { WorkflowError } from "./errors";
 import { dispatcher, found, id, note, parse, resolveEntrance, target, type Tx } from "./validation";
@@ -19,15 +19,12 @@ export function listBuildings() {
   return db.select().from(buildings).orderBy(buildings.id);
 }
 
-export async function buildingAssets(buildingId: number) {
+export async function buildingEntrances(buildingId: number) {
   parse(id, buildingId);
   found((await db.select().from(buildings).where(eq(buildings.id, buildingId)))[0]);
   return {
     entrances: await db.select({ id: entrances.id, number: entrances.number }).from(entrances)
       .where(eq(entrances.buildingId, buildingId)).orderBy(entrances.number),
-    equipment: await db.select({
-      id: equipment.id, name: equipment.name, system: equipment.system, entranceId: equipment.entranceId,
-    }).from(equipment).where(eq(equipment.buildingId, buildingId)).orderBy(equipment.id),
   };
 }
 

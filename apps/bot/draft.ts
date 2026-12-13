@@ -1,7 +1,6 @@
 import { InlineKeyboard } from "grammy";
 import { systemLabels, systems } from "../../shared/domain";
 import {
-  buildingAssets,
   createDraft,
   deleteDraft,
   getDraft,
@@ -17,7 +16,6 @@ import {
   chooseEntrance,
   escapeHtml,
   menu,
-  pageOf,
   requestNumber,
   targetLabels,
   telegramId,
@@ -39,6 +37,15 @@ const names = {
   ventilation: "Вентиляція",
 };
 
+const examples = {
+  lift: "Ліфт стоїть на п’ятому поверсі, двері не відчиняються",
+  ventilation: "У ванній від учора немає тяги, у квартирі відчувається запах із кухні сусідів",
+  heating: "Зранку холодні батареї у всьому під’їзді",
+  electricity: "На сходах між другим і третім поверхами не вмикається світло",
+  water: "Біля входу в підвал тече вода з труби",
+  sewage: "З підвалу чути запах каналізації, біля дверей зібралася вода",
+};
+
 async function review(ctx: PrivateContext, d: Draft) {
   const labels = await targetLabels(d);
   const prefix = "draft:" + d.id + ":";
@@ -47,8 +54,7 @@ async function review(ctx: PrivateContext, d: Draft) {
   else buttons.text("Продовжити", prefix + "next").row();
   buttons.text("Будинок", prefix + "building");
   if (d.buildingId) buttons.text("Під’їзд", prefix + "entrance");
-  buttons.row().text("Система", prefix + "system");
-  if (d.buildingId && d.system) buttons.text("Обладнання", prefix + "equipment");
+  buttons.row().text("Категорія", prefix + "system");
   buttons
     .row()
     .text(d.description ? "Редагувати опис" : "Додати опис", prefix + "describe")
@@ -60,7 +66,7 @@ async function review(ctx: PrivateContext, d: Draft) {
     [
       "<b>Чернетка заявки</b>",
       [labels.address, labels.entrance].filter(Boolean).join(" · "),
-      [labels.system, labels.equipment].filter(Boolean).join(" · "),
+      labels.system,
       d.description && "\n" + escapeHtml(d.description),
       ready(d) && "\nПеревірте дані перед поданням.",
     ]
@@ -89,58 +95,28 @@ async function step(ctx: PrivateContext, d: Draft, field?: string, page?: string
     });
     return card(
       ctx,
-      "<b>Що сталося?</b>\n" + where + "\n\nВиберіть систему, якої стосується проблема.",
+      "<b>Що сталося?</b>\n" + where + "\n\nВиберіть категорію, а далі опишіть проблему своїми словами.",
       keyboard,
       new InlineKeyboard().text("Змінити адресу", key + "building").text("До чернетки", key + "view"),
     );
   }
-  if (next === "equipment" && d.buildingId && d.system) {
-    const { equipment, entrances } = await buildingAssets(d.buildingId);
-    const choices = pageOf(
-      equipment.filter(
-        (a) =>
-          a.system === d.system && (!d.entranceId || !a.entranceId || a.entranceId === d.entranceId),
-      ),
-      page,
-      key + "equipment:page",
-    );
-    if (!choices.items.length) return d.description ? review(ctx, d) : step(ctx, d, "describe");
-    const keyboard = new InlineKeyboard();
-    for (const a of choices.items) {
-      const entrance = entrances.find((e) => e.id === a.entranceId);
-      const suffix = !d.entranceId && entrance ? " · під’їзд №" + entrance.number : "";
-      keyboard.text(a.name + suffix, key + "equipment:" + a.id).row();
-    }
-    keyboard.text("Пропустити", key + "equipment:0");
-    return card(
-      ctx,
-      "<b>" + labels.system + " · обладнання</b>\n" + where + "\n\nЯкщо знаєте, виберіть обладнання.",
-      keyboard,
-      choices.navigation,
-      new InlineKeyboard().text("‹ Назад", key + "system"),
-      back,
-    );
-  }
   if (next === "describe") {
     await setInput(ctx, { kind: "draft", id: d.id });
-    const example =
-      d.system === "lift"
-        ? "Наприклад, «Ліфт стоїть на п’ятому поверсі, двері не відчиняються»."
-        : "Вкажіть місце й опишіть, що саме не працює.";
+    const example = d.system
+      ? "Наприклад, «" + examples[d.system] + "»."
+      : "Вкажіть місце й опишіть, що саме не працює.";
     return card(
       ctx,
       [
         "<b>Опишіть проблему одним повідомленням</b>",
         where,
-        labels.equipment ?? labels.system,
+        labels.system,
         "\n" + example,
         d.description && "\nПоточний опис\n" + escapeHtml(d.description),
       ]
         .filter(Boolean)
         .join("\n"),
-      new InlineKeyboard()
-        .text("‹ Назад", key + (labels.equipment ? "equipment" : "system"))
-        .text("До чернетки", key + "view"),
+      new InlineKeyboard().text("‹ Назад", key + "system").text("До чернетки", key + "view"),
     );
   }
   return review(ctx, d);
@@ -161,7 +137,7 @@ export function draftHandlers(chat: PrivateChat) {
   chat.hears(menu.report, beginReport);
   chat.callbackQuery("report", beginReport);
   chat.callbackQuery(
-    /^draft:(\d+):(next|view|building|entrance|system|equipment|describe|submit|delete|confirm)(?::(page))?(?::([\w]+))?$/,
+    /^draft:(\d+):(next|view|building|entrance|system|describe|submit|delete|confirm)(?::(page))?(?::([\w]+))?$/,
     async (ctx) => {
       const tg = telegramId(ctx);
       const draft = await getDraft(tg, Number(ctx.match[1]));
@@ -180,20 +156,12 @@ export function draftHandlers(chat: PrivateChat) {
           if (!value) return step(ctx, draft, field);
           return step(
             ctx,
-            await updateDraft(
-              tg,
-              { buildingId: Number(value), entranceId: null, equipmentId: null },
-              draft.id,
-            ),
+            await updateDraft(tg, { buildingId: Number(value), entranceId: null }, draft.id),
             "entrance",
           );
         case "entrance": {
           if (!value) return step(ctx, draft, field);
-          const updated = await updateDraft(
-            tg,
-            { entranceId: Number(value) || null, equipmentId: null },
-            draft.id,
-          );
+          const updated = await updateDraft(tg, { entranceId: Number(value) || null }, draft.id);
           if (!(await residentLocation(tg)))
             await saveResidentLocation(tg, {
               buildingId: updated.buildingId,
@@ -203,18 +171,11 @@ export function draftHandlers(chat: PrivateChat) {
         }
         case "system":
           if (!value) return step(ctx, draft, field);
-          return step(
-            ctx,
-            await updateDraft(tg, { system: value, equipmentId: null }, draft.id),
-            "equipment",
-          );
-        case "equipment":
-          if (!value) return step(ctx, draft, field);
-          return step(ctx, await updateDraft(tg, { equipmentId: Number(value) || null }, draft.id));
+          return step(ctx, await updateDraft(tg, { system: value }, draft.id));
         case "delete":
           return card(
             ctx,
-            "<b>Видалити чернетку?</b>\nЗбережений опис і вибір обладнання буде втрачено.",
+            "<b>Видалити чернетку?</b>\nВведені дані буде втрачено.",
             new InlineKeyboard().text("Так, видалити", key + "confirm").text("Скасувати", key + "view"),
           );
         case "confirm":
@@ -229,11 +190,11 @@ export function draftHandlers(chat: PrivateChat) {
           const number = requestNumber(request.id);
           return card(
             ctx,
-            "<b>Заявку " +
+            "📨 <b>Заявку " +
               number +
               " подано</b>\n" +
               systemLabels[request.system] +
-              "\n\nДиспетчер отримав звернення. Час виїзду з’явиться після призначення майстра.",
+              "\n\nДякуємо! Диспетчер отримав ваше звернення. Час виїзду з’явиться в «Моїх заявках», щойно його погодять.",
             new InlineKeyboard()
               .text("Переглянути " + number, "request:" + request.id)
               .text("Мої заявки", "requests:0"),

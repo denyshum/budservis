@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../../db/client";
-import { users, buildings, entrances, equipment, works, requests } from "../../db/schema";
+import { users, buildings, entrances, works, requests } from "../../db/schema";
 import { readRequests } from "../../shared/requests";
 import { systems, type Profile } from "../../shared/domain";
 import { WorkflowError } from "../../shared/errors";
@@ -102,8 +102,7 @@ export function workspace(actor: Profile) {
         : [user];
       const homes = await tx.select().from(buildings).orderBy(buildings.id);
       const entries = await tx.select().from(entrances).orderBy(entrances.number);
-      const assets = await tx.select().from(equipment).orderBy(equipment.id);
-      return { user, people, homes, entries, assets, jobs, items };
+      return { user, people, homes, entries, jobs, items };
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );

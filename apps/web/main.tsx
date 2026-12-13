@@ -131,7 +131,7 @@ function Company() {
   return (
     <section className="company" id="about">
       <div className="wrap">
-        <div className="portrait" role="img" aria-label="Майстер перевіряє обладнання теплопункту" />
+        <div className="portrait" role="img" aria-label="Майстер оглядає тепловий пункт" />
         <div>
           <h2>Про Будсервіс</h2>
           <p>

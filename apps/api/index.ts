@@ -6,7 +6,7 @@ import { db } from "../../db/client";
 import { users } from "../../db/schema";
 import { parse, pathId } from "../../shared/validation";
 import {
-  actOnWork, buildingAssets, createWork, linkRequests, listBuildings, patchWork, similarWorks,
+  actOnWork, buildingEntrances, createWork, linkRequests, listBuildings, patchWork, similarWorks,
   staffRequest, staffRequests, technicians, workDetails, WorkflowError,
 } from "../../shared/workflow";
 import { issueLinkCode, staffWorks } from "../../shared/staff";
@@ -65,8 +65,8 @@ app.post("/api/auth/telegram-code", authenticate, async (_req, res) => {
   res.status(201).json(await issueLinkCode(user.id));
 });
 
-app.get("/api/buildings/:id/assets", authenticate, async (req, res) => {
-  res.json(await buildingAssets(parse(pathId, req.params.id)));
+app.get("/api/buildings/:id/entrances", authenticate, async (req, res) => {
+  res.json(await buildingEntrances(parse(pathId, req.params.id)));
 });
 app.get("/api/workspace", authenticate, async (_req, res) => {
   res.json(await workspace(res.locals.user));

@@ -22,6 +22,8 @@ import {
   menu,
   outageLine,
   pageOf,
+  requestProgress,
+  requestSummary,
   requestNumber,
   targetLabels,
   telegramId,
@@ -57,15 +59,14 @@ export async function showRequests(ctx: PrivateContext, page?: string) {
   if (!list.items.length) lines.push("У вас ще немає поданих заявок.");
   for (const item of list.items) {
     const code = requestNumber(item.id);
-    const text = item.description.replace(/\s+/g, " ");
+
     lines.push(
       "<b>" +
         code +
         " · " +
         systemLabels[item.system] +
         "</b>\n" +
-        escapeHtml(text.slice(0, 86)) +
-        (text.length > 86 ? "…" : "") +
+        requestSummary(item.description, 86) +
         "\n" +
         visit(item),
     );
@@ -183,13 +184,13 @@ export function residentHandlers(chat: PrivateChat) {
       ctx,
       [
         "<b>Заявка " + requestNumber(r.id) + " · " + l.system + "</b>",
-        visit(r),
+        "\n" + requestProgress(r),
         "\n" + [l.address, l.entrance].filter(Boolean).join(" · "),
-        l.equipment,
         "\n" + escapeHtml(r.description),
       ]
         .filter(Boolean)
         .join("\n"),
+      ...(r.status === "completed" ? [new InlineKeyboard().text("Подати нову заявку", "report")] : []),
       new InlineKeyboard()
         .text("‹ Мої заявки", "requests:" + (ctx.match[2] ?? 0))
         .text("Оновити", ctx.callbackQuery.data),

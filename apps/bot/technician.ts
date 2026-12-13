@@ -16,7 +16,7 @@ import {
 } from "./ui";
 
 const linkHelp =
-  "Отримайте код у кабінеті майстра через меню профілю → «Підключити Telegram». Надішліть його сюди у форматі /link код.";
+  "Відкрийте профіль на сайті й натисніть «Підключити Telegram». Скопіюйте команду разом із кодом і надішліть її в цей чат.";
 async function technician(ctx: PrivateContext) {
   const user = await findTechnician(telegramId(ctx));
   if (!user) throw new WorkflowError("FORBIDDEN", linkHelp);
@@ -85,8 +85,11 @@ async function showWork(
     [
       "<b>Р-" + w.id + " · " + escapeHtml(w.title) + "</b>",
       visit(w),
+      w.status === "in_review" && "Результат надіслано. Диспетчер перевірить роботу.",
+      w.status === "revisit_requested" &&
+        "Причину надіслано диспетчеру. Дочекайтеся нового призначення.",
       "\n" + [l.address, l.entrance].filter(Boolean).join(" · "),
-      l.equipment ?? l.system,
+      l.system,
       w.status === "scheduled" && reason && "\nПовторний виїзд · " + escapeHtml(reason),
       w.result && "\n<b>Результат</b>\n" + escapeHtml(w.result),
       w.revisitReason && "\n<b>Причина</b>\n" + escapeHtml(w.revisitReason),
@@ -123,9 +126,12 @@ export function technicianHandlers(chat: PrivateChat) {
       return ctx.reply(
         "Код недійсний або профіль уже прив’язано. Отримайте новий код у кабінеті майстра.",
       );
-    return ctx.reply("Профіль прив’язано. Відкрийте «Мої роботи», щоб переглянути призначення.", {
-      reply_markup: mainKeyboard(true),
-    });
+    return ctx.reply(
+      "✅ Профіль прив’язано! У розділі «Мої роботи» вже можна переглянути час виїзду, почати роботу й передати результат диспетчеру.",
+      {
+        reply_markup: mainKeyboard(true),
+      },
+    );
   });
   chat.command("works", (ctx) => showWorks(ctx));
   chat.hears(menu.assigned, (ctx) => showWorks(ctx));
@@ -148,7 +154,7 @@ export function technicianHandlers(chat: PrivateChat) {
       [
         "<b>Заявка З-" + request.id + " · " + (position + 1) + " з " + work.requests.length + "</b>",
         [labels.address, labels.entrance].filter(Boolean).join(" · "),
-        labels.equipment ?? labels.system,
+        labels.system,
         "\n" + escapeHtml(request.description),
       ]
         .filter(Boolean)

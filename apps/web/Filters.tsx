@@ -37,7 +37,6 @@ export function matches(r: Ticket | Job, search: Search, related: Ticket[] = [])
   const text = normal(
     [
       r.title,
-      r.asset,
       r.address,
       r.entrance ? "під’їзд " + r.entrance : "увесь будинок",
       systems[r.system].name,

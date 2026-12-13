@@ -54,7 +54,7 @@ async function testBot() {
       assert.equal(replies.length, count + 1);
       return replies[count]!;
     }
-    assert.match(await send("/works"), /Отримайте код/);
+    assert.match(await send("/works"), /Скопіюйте команду/);
     assert.match(await send("/link " + code), /Профіль прив’язано/);
     assert.match(await send("/link " + code), /недійсний/);
     assert.match(await send("/works"), /Призначених робіт немає/);

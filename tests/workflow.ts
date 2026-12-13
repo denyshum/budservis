@@ -34,7 +34,7 @@ function session() {
 
 const dispatch = session(), master = session(), other = session();
 const alice = "910000001", bob = "910000002";
-const lift = { buildingId: 1, system: "lift", equipmentId: 2 };
+const lift = { buildingId: 1, system: "lift", entranceId: 2 };
 const future = (hours: number) => new Date(Date.now() + hours * 3600000).toISOString();
 const scheduledAt = future(24);
 const defaults = { title: "Ремонт ліфта", technicianId: 2, scheduledAt };
@@ -50,8 +50,8 @@ async function drafts() {
   await assert.rejects(updateDraft(bob, { description: "Чужа" }), error("NOT_FOUND"));
   await assert.rejects(deleteDraft(bob), error("NOT_FOUND"));
   await assert.rejects(submitDraft(alice), error("INVALID_INPUT"));
-  await assert.rejects(updateDraft(alice, { ...lift, entranceId: 1 }), error("INVALID_INPUT"));
-  await assert.rejects(updateDraft(alice, { ...lift, system: "water" }), error("INVALID_INPUT"));
+  await assert.rejects(updateDraft(alice, { ...lift, entranceId: 3 }), error("INVALID_INPUT"));
+  await assert.rejects(updateDraft(alice, { ...lift, system: "invalid" }), error("INVALID_INPUT"));
   const edited = await updateDraft(alice, { ...lift, description: " Несправність " });
   assert.equal(edited.entranceId, 2);
   assert.equal(edited.description, "Несправність");
@@ -86,7 +86,7 @@ async function elevators() {
   const path = "works/" + work.id;
   const suggestions = await dispatch("requests/" + second.id + "/similar-works");
   assert.deepEqual(suggestions.items, [{
-    id: work.id, score: 3, title: defaults.title, status: "scheduled", scheduledAt,
+    id: work.id, score: 2, title: defaults.title, status: "scheduled", scheduledAt,
   }]);
   assert.equal((await dispatch("requests/" + second.id)).workId, null);
   await dispatch(path + "/requests", { requestIds: [second.id, first.id] }, 409);
@@ -121,7 +121,7 @@ async function elevators() {
   assert.deepEqual(history[2].requestIds, [second.id]);
   assert.deepEqual(history[3].publication.outage, outage);
   assert.equal(history[5].note, review.result);
-  console.log("OK · заявки", first.id, second.id, "→ ліфт, збіг 3 → робота", work.id, "→ completed. Права й журнал.");
+  console.log("OK · заявки", first.id, second.id, "→ ліфт, збіг 2 → робота", work.id, "→ completed. Права й журнал.");
 }
 
 async function ventilation() {
@@ -176,7 +176,7 @@ try {
     await call("auth/login", { login, password: process.env.DEMO_PASSWORD });
   }
   assert.equal((await dispatch("technicians")).items.length, 2);
-  assert.equal((await master("buildings/1/assets")).equipment.length, 4);
+  assert.equal((await master("buildings/1/entrances")).entrances.length, 2);
   await drafts();
   await elevators();
   await ventilation();
